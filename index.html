@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#4f46e5">
+  <meta name="description" content="Track freelance clients, projects, deadlines and payments.">
+  <title>Freelance Tracker</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Freelance Tracker</h1>
+    <div class="top-actions">
+      <button id="notifyBtn" class="icon-btn" type="button" title="Turn on deadline reminders">🔔</button>
+      <button id="menuBtn" class="icon-btn" type="button" title="Settings and backup">⚙️</button>
+    </div>
+  </header>
+
+  <section id="stats" class="stats" aria-label="Summary"></section>
+
+  <section class="toolbar">
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab" data-view="board" role="tab">Board</button>
+      <button type="button" class="tab" data-view="list" role="tab">List</button>
+    </div>
+    <input id="search" type="search" placeholder="Search client or project…" aria-label="Search">
+    <select id="filterStatus" aria-label="Filter by status"></select>
+    <select id="filterPay" aria-label="Filter by payment">
+      <option value="">Any payment</option>
+      <option value="unpaid">Unpaid</option>
+      <option value="paid">Paid</option>
+    </select>
+  </section>
+
+  <main id="view"></main>
+
+  <button id="addBtn" class="fab" type="button" aria-label="Add project" title="Add project (N)">+</button>
+
+  <!-- Add / edit project -->
+  <dialog id="projectDialog">
+    <form id="projectForm">
+      <h2 id="dialogTitle">New project</h2>
+      <label>Project name *
+        <input name="name" required autocomplete="off" placeholder="e.g. Logo redesign">
+      </label>
+      <label>Client *
+        <input name="client" required list="clientList" autocomplete="off" placeholder="e.g. Anna Smith">
+      </label>
+      <datalist id="clientList"></datalist>
+      <div class="row">
+        <label>Status
+          <select name="status"></select>
+        </label>
+        <label>Deadline
+          <input name="deadline" type="date">
+        </label>
+      </div>
+      <div class="row">
+        <label>Price
+          <input name="price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0">
+        </label>
+        <label class="check">
+          <input name="paid" type="checkbox"> Paid
+        </label>
+      </div>
+      <label>Notes
+        <textarea name="notes" rows="3" placeholder="Links, contacts, details…"></textarea>
+      </label>
+      <div class="dialog-actions">
+        <button type="button" id="deleteBtn" class="danger">Delete</button>
+        <span class="spacer"></span>
+        <button type="button" id="cancelBtn" class="ghost">Cancel</button>
+        <button type="submit" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Settings and backup -->
+  <dialog id="menuDialog">
+    <form id="menuForm">
+      <h2>Settings &amp; backup</h2>
+      <label>Currency symbol
+        <input name="currency" maxlength="4" autocomplete="off">
+      </label>
+      <p class="hint">Your data is saved only on this device. Use a backup file to move it to another device.</p>
+      <div class="menu-buttons">
+        <button type="button" id="exportBtn" class="ghost">⬇ Export backup</button>
+        <button type="button" id="importBtn" class="ghost">⬆ Import backup</button>
+        <button type="button" id="csvBtn" class="ghost">📄 Export CSV</button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+      </div>
+      <div class="dialog-actions">
+        <span class="spacer"></span>
+        <button type="submit" class="primary">Done</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
