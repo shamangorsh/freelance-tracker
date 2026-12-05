@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- App icon version of the "Busy cat" mascot: only the face, so it is clear at small sizes. -->
+  <rect width="512" height="512" rx="116" fill="#f1e9ff"/>
+  <g transform="translate(256 286) scale(1.9) translate(-300 -158)" fill="none" stroke="#2f3157" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <!-- ears -->
+    <path d="M244 152 L 238 94 Q 240 86 248 92 L 286 128" fill="#ffffff"/>
+    <path d="M304 124 L 342 90 Q 350 85 351 94 L 352 150" fill="#ffffff"/>
+    <path d="M250 118 L 248 104 L 262 116 M338 110 L 342 102 L 342 118" stroke-width="5"/>
+
+    <!-- head -->
+    <ellipse cx="296" cy="172" rx="64" ry="50" fill="#ffffff"/>
+    <!-- tabby marks -->
+    <path d="M286 128 V 140 M298 126 V 140 M310 128 V 140" stroke-width="6"/>
+    <!-- cheeks -->
+    <ellipse cx="290" cy="190" rx="11" ry="7" fill="#ffc6d2" stroke="none"/>
+    <ellipse cx="344" cy="188" rx="9" ry="6" fill="#ffc6d2" stroke="none"/>
+    <!-- happy closed eyes -->
+    <path d="M286 172 q 9 -10 18 0 M324 170 q 8 -9 16 0" stroke-width="6"/>
+    <!-- nose and mouth -->
+    <path d="M314 182 h 10 l -5 6 z" fill="#2f3157" stroke-width="4"/>
+    <path d="M311 192 q 4 6 8 0 q 4 6 8 0" stroke-width="4"/>
+    <!-- whiskers -->
+    <path d="M352 182 L 382 176 M352 192 L 382 196 M246 182 L 220 178 M246 192 L 222 196" stroke-width="4"/>
+  </g>
+</svg>

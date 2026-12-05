@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- "Busy cat": a freelancer cat running with a work briefcase under its arm. Original line-art mascot. -->
+  <rect width="512" height="512" fill="#ffffff"/>
+  <g fill="none" stroke="#1b1b1f" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+
+    <!-- motion lines -->
+    <path d="M118 252 H 158 M100 292 H 150 M120 332 H 160"/>
+
+    <!-- tail (outlined tube) -->
+    <path d="M252 352 C 214 362 186 352 178 330 C 172 312 190 304 198 318" stroke-width="26"/>
+    <path d="M252 352 C 214 362 186 352 178 330 C 172 312 190 304 198 318" stroke="#ffffff" stroke-width="12"/>
+
+    <!-- back leg (black trousers) and boot -->
+    <path d="M282 348 L 232 392 L 186 404" stroke-width="46"/>
+    <path d="M182 392 C 160 392 146 404 150 420 L 196 420 C 200 408 196 398 182 392 Z" fill="#1b1b1f"/>
+
+    <!-- front leg and boot -->
+    <path d="M308 350 L 352 392 L 350 432" stroke-width="46"/>
+    <path d="M334 430 L 334 452 L 392 452 C 394 438 382 428 362 428 Z" fill="#1b1b1f"/>
+
+    <!-- trousers top -->
+    <path d="M250 322 H 334 L 338 362 C 312 372 276 372 246 362 Z" fill="#1b1b1f"/>
+
+    <!-- work briefcase (portfolio) under the back arm -->
+    <g transform="rotate(-12 228 286)">
+      <path d="M214 262 V 252 Q 214 246 220 246 H 240 Q 246 246 246 252 V 262"/>
+      <rect x="186" y="262" width="88" height="56" rx="9" fill="#ffffff"/>
+      <path d="M186 284 H 274"/>
+      <rect x="223" y="279" width="14" height="11" rx="3" fill="#1b1b1f" stroke-width="4"/>
+    </g>
+
+    <!-- body (shirt) -->
+    <path d="M264 226 C 250 262 248 300 252 330 L 332 330 C 338 298 334 258 318 226 Q 290 214 264 226 Z" fill="#ffffff"/>
+
+    <!-- back arm holding the laptop -->
+    <path d="M268 250 C 252 270 246 292 262 306" stroke-width="28"/>
+    <path d="M268 250 C 252 270 246 292 262 306" stroke="#ffffff" stroke-width="14"/>
+
+    <!-- front arm swinging forward, with a paw -->
+    <path d="M316 248 L 350 284 L 384 266" stroke-width="28"/>
+    <path d="M316 248 L 350 284 L 384 266" stroke="#ffffff" stroke-width="14"/>
+    <circle cx="390" cy="262" r="13" fill="#ffffff"/>
+
+    <!-- ears -->
+    <path d="M244 152 L 238 94 Q 240 86 248 92 L 286 128" fill="#ffffff"/>
+    <path d="M304 124 L 342 90 Q 350 85 351 94 L 352 150" fill="#ffffff"/>
+    <path d="M250 118 L 248 104 L 262 116 M338 110 L 342 102 L 342 118" stroke-width="5"/>
+
+    <!-- head -->
+    <ellipse cx="296" cy="172" rx="64" ry="50" fill="#ffffff"/>
+    <!-- tabby marks -->
+    <path d="M286 128 V 140 M298 126 V 140 M310 128 V 140" stroke-width="6"/>
+    <!-- cheeks -->
+    <ellipse cx="290" cy="190" rx="11" ry="7" fill="#ffc6d2" stroke="none"/>
+    <ellipse cx="344" cy="188" rx="9" ry="6" fill="#ffc6d2" stroke="none"/>
+    <!-- happy closed eyes -->
+    <path d="M286 172 q 9 -10 18 0 M324 170 q 8 -9 16 0" stroke-width="6"/>
+    <!-- nose and mouth -->
+    <path d="M314 182 h 10 l -5 6 z" fill="#1b1b1f" stroke-width="4"/>
+    <path d="M311 192 q 4 6 8 0 q 4 6 8 0" stroke-width="4"/>
+    <!-- whiskers -->
+    <path d="M352 182 L 382 176 M352 192 L 382 196 M246 182 L 220 178 M246 192 L 222 196" stroke-width="4"/>
+  </g>
+</svg>

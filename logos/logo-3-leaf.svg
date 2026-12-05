@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Idea 3 "Leaf": a calm leaf (growth, freedom) with a check mark as its vein -->
+  <rect width="512" height="512" rx="116" fill="#2f6b5a"/>
+  <g transform="rotate(35 256 256)">
+    <path d="M256 92 C 380 166 400 322 256 420 C 112 322 132 166 256 92 Z" fill="#f6f3ee"/>
+    <path d="M256 420 V 452" stroke="#e9b872" stroke-width="20" stroke-linecap="round"/>
+  </g>
+  <path d="M206 266 l38 38 l70 -82" fill="none" stroke="#2f6b5a" stroke-width="32"
+        stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

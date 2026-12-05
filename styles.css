@@ -12,23 +12,7 @@
   --ok: #1f8a4c;
   --radius: 12px;
   --shadow: 0 1px 3px rgba(20, 20, 40, .08), 0 4px 12px rgba(20, 20, 40, .05);
-  color-scheme: light dark;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #14151b;
-    --surface: #1e2029;
-    --surface-2: #272a35;
-    --text: #e9eaf0;
-    --muted: #9a9fb0;
-    --border: #333746;
-    --primary: #7c74ff;
-    --danger: #ff6b6b;
-    --warn: #ffb13b;
-    --ok: #4cd38a;
-    --shadow: 0 1px 3px rgba(0, 0, 0, .4);
-  }
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; }
@@ -145,6 +129,9 @@ dialog input, dialog select, dialog textarea {
   display: flex;
   justify-content: space-between;
 }
+.column h3 { cursor: help; }
+.column h3 .info { font-size: 11px; opacity: .7; }
+.status-hint { margin-top: -4px; }
 .column .empty { color: var(--muted); font-size: 13px; text-align: center; padding: 18px 0; }
 
 .card {
@@ -260,6 +247,22 @@ label.check input { width: 20px; height: 20px; min-height: 0; }
 .danger { background: transparent; color: var(--danger); }
 .hint { color: var(--muted); font-size: 13px; margin: 0; }
 .menu-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.sync-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.sync-box h3 { margin: 0; font-size: 15px; }
+.sync-box #syncLoggedOut, .sync-box #syncLoggedIn { display: flex; flex-direction: column; gap: 10px; }
+.sync-box [hidden] { display: none !important; }
+.sync-msg:empty { display: none; }
+.sync-msg.error { color: var(--danger); }
+.icon-btn.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---------- toast ---------- */
 .toast {
@@ -289,4 +292,237 @@ label.check input { width: 20px; height: 20px; min-height: 0; }
   }
   .column { flex: 0 0 82%; scroll-snap-align: start; }
   .toolbar select { flex: 1 1 40%; }
+}
+
+/* =====================================================================
+   THEMES  (⚙️ Settings → Theme, saved as <html data-theme="…">)
+   The base styles above are only a fallback; every theme sets its own colours.
+   ===================================================================== */
+
+/* Status colours used by the themes (dots, column lines). */
+.column[data-status="lead"]     { --st: #8b7cf6; }
+.column[data-status="progress"] { --st: #4ea8ff; }
+.column[data-status="review"]   { --st: #f5a524; }
+.column[data-status="done"]     { --st: #2fbf71; }
+
+/* ---------- 1. CALM: light, minimal, warm paper, serif titles ---------- */
+:root[data-theme="calm"] {
+  color-scheme: light;
+  --bg: #f6f3ee;
+  --surface: #fffdfa;
+  --surface-2: #eee9e1;
+  --text: #2d2a26;
+  --muted: #8b857b;
+  --border: #e6e0d6;
+  --primary: #2f6b5a;
+  --primary-text: #ffffff;
+  --danger: #b5483b;
+  --warn: #a86b12;
+  --ok: #3f7d4f;
+  --radius: 18px;
+  --shadow: 0 1px 2px rgba(60, 50, 30, .06);
+}
+[data-theme="calm"] .topbar {
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 0;
+}
+[data-theme="calm"] .topbar h1,
+[data-theme="calm"] dialog h2 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  font-size: 23px;
+}
+[data-theme="calm"] .stat {
+  background: transparent;
+  border: 0;
+  border-left: 2px solid var(--border);
+  border-radius: 0;
+  padding: 4px 14px;
+}
+[data-theme="calm"] .stat .value { font-weight: 600; font-size: 24px; font-variant-numeric: tabular-nums; } /* numbers: normal (sans-serif) font */
+[data-theme="calm"] .stat.alert { border-left-color: var(--danger); }
+[data-theme="calm"] .column { background: transparent; border: 1px dashed var(--border); }
+[data-theme="calm"] .column h3 { text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 600; color: var(--text); }
+[data-theme="calm"] .column h3 > span:first-child::before { content: "● "; color: var(--st); }
+[data-theme="calm"] .card { border-color: transparent; }
+[data-theme="calm"] .card:hover { border-color: var(--border); }
+[data-theme="calm"] .tab.active { box-shadow: none; }
+[data-theme="calm"] .fab { box-shadow: 0 8px 22px rgba(47, 107, 90, .32); }
+
+/* ---------- 2. CUTE: soft and friendly, rounded, one purple accent (fonts: Unbounded, Manrope, Caveat) ---------- */
+:root[data-theme="cute"] {
+  color-scheme: light;
+  --bg: #f7f9ff;
+  --surface: #ffffff;
+  --surface-2: #f0f5ff;
+  --text: #2f3157;
+  --muted: #72738d;
+  --border: #dde4f3;
+  --primary: #8645f7;
+  --primary-text: #ffffff;
+  --danger: #e5484d;
+  --warn: #d9822b;
+  --ok: #22a06b;
+  --radius: 22px;
+  --shadow: 0 10px 28px rgba(47, 49, 87, .10);
+  --font-head: "Unbounded", system-ui, sans-serif;
+  --font-hand: "Caveat", "Comic Sans MS", cursive;
+}
+[data-theme="cute"] body { font-family: "Manrope", system-ui, sans-serif; font-weight: 500; }
+/* floating pill-shaped top bar */
+[data-theme="cute"] .topbar {
+  margin: 10px 12px 0;
+  border: 2px solid var(--border);
+  border-radius: 99px;
+  padding: 8px 10px 8px 14px;
+  top: 10px;
+  box-shadow: var(--shadow);
+}
+[data-theme="cute"] .topbar h1 { font-family: var(--font-head); font-weight: 800; font-size: 17px; white-space: nowrap; }
+[data-theme="cute"] .topbar h1::after { content: " ✦"; color: var(--primary); }
+/* all stat tiles are the same soft lavender; only "Overdue" turns red when it is not zero */
+[data-theme="cute"] .stat { border: 0; box-shadow: none; background: #f4f0ff; }
+[data-theme="cute"] .stat .value { font-family: var(--font-head); font-weight: 700; font-size: 22px; }
+[data-theme="cute"] .tabs { border-radius: 99px; background: var(--surface-2); }
+[data-theme="cute"] .tab { border-radius: 99px; font-weight: 800; }
+[data-theme="cute"] .toolbar input, [data-theme="cute"] .toolbar select,
+[data-theme="cute"] dialog input, [data-theme="cute"] dialog select, [data-theme="cute"] dialog textarea {
+  border: 2px solid var(--border); border-radius: 16px;
+}
+[data-theme="cute"] .toolbar input, [data-theme="cute"] .toolbar select { border-radius: 99px; padding-inline: 14px; }
+/* columns: one soft colour, handwritten titles */
+[data-theme="cute"] .column { border-radius: 26px; background: #f4f0ff; }
+[data-theme="cute"] .column h3 {
+  font-family: var(--font-hand); font-weight: 700; font-size: 25px;
+  text-transform: none; letter-spacing: 0; color: var(--primary); margin-bottom: 6px;
+}
+[data-theme="cute"] .card { border: 0; border-radius: 18px; transition: transform .2s cubic-bezier(.3, 1.6, .5, 1); }
+[data-theme="cute"] .card:hover { transform: translateY(-3px) rotate(-.6deg); }
+[data-theme="cute"] .card .title { font-weight: 800; }
+[data-theme="cute"] .badge { font-weight: 700; }
+[data-theme="cute"] .small-btn, [data-theme="cute"] .primary, [data-theme="cute"] .ghost, [data-theme="cute"] .danger {
+  border-radius: 99px; font-weight: 800;
+}
+[data-theme="cute"] .small-btn, [data-theme="cute"] .ghost { border: 2px solid var(--border); }
+[data-theme="cute"] dialog { border-radius: 28px; }
+[data-theme="cute"] dialog h2 { font-family: var(--font-head); font-weight: 800; }
+[data-theme="cute"] .fab { box-shadow: 0 10px 24px rgba(134, 69, 247, .4); }
+[data-theme="cute"] .fab:hover { animation: cute-bounce .5s; }
+@keyframes cute-bounce { 30% { transform: scale(1.12); } 60% { transform: scale(.95); } }
+[data-theme="cute"] .bell-slash-gap { stroke: #ffffff; }
+
+/* ---------- 3. PRO: dark, compact, monospace numbers, lime accent ---------- */
+:root[data-theme="pro"] {
+  color-scheme: dark;
+  --bg: #0a0c0f;
+  --surface: #12151a;
+  --surface-2: #1a1e25;
+  --text: #e4e7eb;
+  --muted: #7c8591;
+  --border: #252b33;
+  --primary: #c5f82a;
+  --primary-text: #0a0c0f;
+  --danger: #ff5c5c;
+  --warn: #ffb547;
+  --ok: #3ddc84;
+  --radius: 6px;
+  --shadow: none;
+}
+[data-theme="pro"] body { font-size: 14px; }
+[data-theme="pro"] .topbar h1 { font-size: 14px; text-transform: uppercase; letter-spacing: .14em; }
+[data-theme="pro"] .topbar h1::before { content: "▍"; color: var(--primary); }
+[data-theme="pro"] .stats { gap: 8px; }
+[data-theme="pro"] .stat { padding: 8px 10px; }
+[data-theme="pro"] .stat .label { text-transform: uppercase; letter-spacing: .08em; font-size: 10.5px; }
+[data-theme="pro"] .stat .value,
+[data-theme="pro"] .price,
+[data-theme="pro"] .badge { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+[data-theme="pro"] .stat .value { color: var(--primary); font-weight: 500; }
+[data-theme="pro"] .stat.alert .value { color: var(--danger); }
+[data-theme="pro"] .column { background: var(--surface); border: 1px solid var(--border); border-top: 2px solid var(--st); padding: 8px; }
+[data-theme="pro"] .column h3 { font-size: 11px; letter-spacing: .1em; }
+[data-theme="pro"] .card { background: var(--surface-2); padding: 8px 10px; margin-bottom: 6px; }
+[data-theme="pro"] .card:hover { border-color: var(--primary); }
+[data-theme="pro"] .badge { border-radius: 4px; }
+[data-theme="pro"] .tabs, [data-theme="pro"] .tab { border-radius: 6px; }
+[data-theme="pro"] .small-btn { border-radius: 4px; }
+[data-theme="pro"] .fab { border-radius: 10px; box-shadow: 0 0 0 1px var(--primary), 0 0 26px rgba(197, 248, 42, .35); }
+
+/* ---------- logo in the header ---------- */
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand .logo { width: 30px; height: 30px; display: block; }
+[data-theme="pro"] .topbar h1::before { content: none; } /* the logo replaces the lime bar */
+
+/* ---------- reminders bell (on = bell, off = bell with a red line) ---------- */
+.bell-btn { display: inline-grid; place-items: center; color: var(--text); }
+.bell-btn svg { overflow: visible; }
+.bell-body { transform-origin: 12px 2px; transition: opacity .3s; }
+.bell-slash, .bell-slash-gap {
+  stroke-dasharray: 26;
+  stroke-dashoffset: 26;               /* hidden: the line is "not drawn" yet */
+  transition: stroke-dashoffset .35s ease;
+}
+.bell-slash { stroke: #e5484d; stroke-width: 2.2; }
+.bell-slash-gap { stroke: var(--surface); stroke-width: 5; } /* = top bar colour */
+[data-theme="calm"] .bell-slash-gap { stroke: var(--bg); }
+.bell-btn.off .bell-slash,
+.bell-btn.off .bell-slash-gap { stroke-dashoffset: 0; }   /* the line draws itself across the bell */
+.bell-btn.off .bell-body { opacity: .55; }
+.bell-btn.ring .bell-body { animation: bell-ring .9s ease-in-out; }
+.bell-btn.ring .bell-clapper { animation: bell-clapper .9s ease-in-out; }
+@keyframes bell-ring {
+  0%, 100% { transform: rotate(0); }
+  12% { transform: rotate(20deg); }
+  26% { transform: rotate(-17deg); }
+  40% { transform: rotate(13deg); }
+  54% { transform: rotate(-9deg); }
+  68% { transform: rotate(5deg); }
+  82% { transform: rotate(-2deg); }
+}
+@keyframes bell-clapper {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-1.5px); }
+  40% { transform: translateX(1.5px); }
+  60% { transform: translateX(-1px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bell-btn.ring .bell-body, .bell-btn.ring .bell-clapper { animation: none; }
+  .bell-slash, .bell-slash-gap { transition: none; }
+}
+
+/* ---------- in-app reminder banner (when browser notifications are blocked) ---------- */
+.reminder-banner {
+  margin: 14px 16px 0;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warn) 12%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
+  animation: banner-in .35s ease;
+}
+.reminder-banner[hidden] { display: none; }
+.reminder-banner .rb-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.reminder-banner ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.reminder-banner .rb-item {
+  border: 0; background: transparent; padding: 4px 0; text-align: left; width: 100%;
+  font-size: 14px; color: var(--text);
+}
+.reminder-banner .rb-item:hover b { text-decoration: underline; }
+.reminder-banner .overdue { color: var(--danger); font-weight: 600; }
+.reminder-banner .soon { color: var(--warn); font-weight: 600; }
+.reminder-banner .rb-close { border: 0; background: transparent; font-size: 16px; color: var(--muted); width: 32px; height: 32px; border-radius: 50%; }
+.reminder-banner .rb-close:hover { background: var(--surface-2); }
+@keyframes banner-in { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .reminder-banner { animation: none; } }
+
+/* ---------- settings gear (same line style as the bell) ---------- */
+.gear-btn { display: inline-grid; place-items: center; color: var(--text); }
+.gear-btn svg { transition: transform .5s cubic-bezier(.3, 1.5, .5, 1); }
+.gear-btn:hover svg { transform: rotate(45deg); }        /* turns a little when you point at it */
+.gear-btn.spin svg { animation: gear-spin .6s cubic-bezier(.3, 1.3, .5, 1); }
+@keyframes gear-spin { from { transform: rotate(0); } to { transform: rotate(180deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .gear-btn svg { transition: none; }
+  .gear-btn:hover svg { transform: none; }
+  .gear-btn.spin svg { animation: none; }
 }

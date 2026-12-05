@@ -27,6 +27,8 @@ A phone needs an **HTTPS** address. Upload this folder to a free static host
 - Deadline reminders (browser notifications)
 - Backup export/import (JSON), CSV export
 - Offline mode, dark mode
+- English and Russian (⚙️ → Language). Texts live in `i18n.js`
+- Sync between devices with Supabase (fill in `config.js`, run `supabase-setup.sql`)
 
 ## Limits of version 1
 

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- "Sprout": a growing plant (your freelance work growing). Leaves are separated by thin cut lines. -->
+  <defs>
+    <path id="leaf" d="M0 0 C -40 -52 -40 -122 0 -168 C 40 -122 40 -52 0 0 Z"/>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="#1c1f1d"/>
+  <g transform="translate(256 262) scale(1.18) translate(-256 -278)" stroke="#1c1f1d" stroke-width="9" stroke-linejoin="round" fill="#f6f3ee">
+    <!-- stem -->
+    <path d="M256 300 V 420" fill="none" stroke="#f6f3ee" stroke-width="16" stroke-linecap="round"/>
+    <!-- low leaves curling outward -->
+    <use href="#leaf" transform="translate(256 392) rotate(-62) scale(.62)"/>
+    <use href="#leaf" transform="translate(256 392) rotate(62) scale(.62)"/>
+    <!-- fan of five leaves -->
+    <use href="#leaf" transform="translate(256 304) rotate(-56) scale(.74)"/>
+    <use href="#leaf" transform="translate(256 304) rotate(56) scale(.74)"/>
+    <use href="#leaf" transform="translate(256 304) rotate(-27) scale(.9)"/>
+    <use href="#leaf" transform="translate(256 304) rotate(27) scale(.9)"/>
+    <use href="#leaf" transform="translate(256 304)" fill="#f6f3ee"/>
+  </g>
+</svg>

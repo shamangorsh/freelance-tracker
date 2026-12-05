@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Freelance Tracker: design options</title>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #e9eaef;
+      color: #1c1e26;
+    }
+    header { padding: 28px 24px 8px; max-width: 1320px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 26px; }
+    header p { margin: 0; color: #5b6070; max-width: 760px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; align-items: center; }
+    .controls span { color: #5b6070; font-size: 14px; margin-right: 4px; }
+    .controls button {
+      border: 1px solid #c9ccd6; background: #fff; border-radius: 999px;
+      padding: 6px 14px; font: inherit; cursor: pointer;
+    }
+    .controls button.on { background: #1c1e26; color: #fff; border-color: #1c1e26; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      padding: 20px 24px 40px;
+      max-width: 1320px;
+      margin: 0 auto;
+    }
+    .option { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .option h2 { margin: 0; font-size: 18px; }
+    .option h2 small { font-weight: 400; color: #5b6070; }
+    .option p { margin: 0; color: #5b6070; font-size: 14px; text-align: center; max-width: 380px; min-height: 63px; }
+    .phone {
+      width: 390px;
+      max-width: 100%;
+      height: 780px;
+      border-radius: 36px;
+      padding: 10px;
+      background: #111;
+      box-shadow: 0 20px 50px rgba(20, 20, 40, .25);
+    }
+    .phone iframe { width: 100%; height: 100%; border: 0; border-radius: 28px; background: #fff; }
+    .option a { color: #4f46e5; font-size: 14px; }
+    .desktop { display: none; }
+    body.wide .grid { grid-template-columns: 1fr; }
+    body.wide .phone { width: 100%; height: 640px; border-radius: 16px; }
+    body.wide .phone iframe { border-radius: 10px; }
+    @media (max-width: 1240px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Design options</h1>
+    <p>These are real, working versions of your app with sample projects. Nothing here is saved. Click, drag and open
+      projects to try them. To use a style, open the app and go to <b>⚙️ Settings → Design style</b>.</p>
+    <div class="controls">
+      <span>App language:</span>
+      <button type="button" data-lang="en" class="on">English</button>
+      <button type="button" data-lang="ru">Русский</button>
+      <span style="margin-left:12px">Screen:</span>
+      <button type="button" data-size="phone" class="on">Phone</button>
+      <button type="button" data-size="wide">Computer</button>
+    </div>
+  </header>
+
+  <main class="grid">
+    <section class="option">
+      <h2>1. Calm <small>light · minimal</small></h2>
+      <p>Warm paper colours, serif titles and a lot of empty space. Quiet and elegant, so it's good for long use.</p>
+      <div class="phone"><iframe data-theme="calm" title="Calm design"></iframe></div>
+      <a data-open="calm" target="_blank">Open full size ↗</a>
+    </section>
+    <section class="option">
+      <h2>2. Cute <small>pastel · friendly</small></h2>
+      <p>One soft lavender colour and one purple accent, handwritten column titles, pill-shaped buttons and a floating top bar. Calm, but still a little playful.</p>
+      <div class="phone"><iframe data-theme="cute" title="Cute design"></iframe></div>
+      <a data-open="cute" target="_blank">Open full size ↗</a>
+    </section>
+    <section class="option">
+      <h2>3. Black <small>dark · compact</small></h2>
+      <p>A dark screen, a lime accent and monospace numbers. It shows more projects on one screen and looks like a professional tool.</p>
+      <div class="phone"><iframe data-theme="pro" title="Black design"></iframe></div>
+      <a data-open="pro" target="_blank">Open full size ↗</a>
+    </section>
+  </main>
+
+  <script>
+    let lang = 'en';
+    function load() {
+      document.querySelectorAll('iframe').forEach(f => {
+        f.src = `index.html?demo=1&theme=${f.dataset.theme}&lang=${lang}`;
+      });
+      document.querySelectorAll('[data-open]').forEach(a => {
+        a.href = `index.html?demo=1&theme=${a.dataset.open}&lang=${lang}`;
+      });
+    }
+    document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => {
+      lang = b.dataset.lang;
+      document.querySelectorAll('[data-lang]').forEach(x => x.classList.toggle('on', x === b));
+      load();
+    }));
+    document.querySelectorAll('[data-size]').forEach(b => b.addEventListener('click', () => {
+      document.body.classList.toggle('wide', b.dataset.size === 'wide');
+      document.querySelectorAll('[data-size]').forEach(x => x.classList.toggle('on', x === b));
+    }));
+    load();
+  </script>
+</body>
+</html>

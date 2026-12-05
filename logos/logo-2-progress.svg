@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Idea 2 "Progress": a progress ring (3/4 done) around a check mark -->
+  <rect width="512" height="512" rx="116" fill="#2f6b5a"/>
+  <circle cx="256" cy="256" r="136" fill="none" stroke="#f6f3ee" stroke-opacity=".22" stroke-width="40"/>
+  <circle cx="256" cy="256" r="136" fill="none" stroke="#e9b872" stroke-width="40" stroke-linecap="round"
+          stroke-dasharray="641 855" transform="rotate(-90 256 256)"/>
+  <path d="M200 262 l40 40 l76 -86" fill="none" stroke="#f6f3ee" stroke-width="36"
+        stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

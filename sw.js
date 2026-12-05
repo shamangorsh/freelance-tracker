@@ -1,19 +1,27 @@
 // Service worker: makes the app work offline.
 // Strategy: try the network first (so you always get updates), fall back to the cache when offline.
-const CACHE = 'freelance-tracker-v1';
+const CACHE = 'freelance-tracker-v13';
+// Other sites whose files may be cached for offline use: the Supabase library and the Cute style fonts.
+const CDNS = ['https://cdn.jsdelivr.net', 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './config.js',
+  './i18n.js',
   './app.js',
+  './sync.js',
   './manifest.json',
-  './icons/icon.svg',
+  './icons/favicon-64.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
+  './icons/apple-touch-icon.png',
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)));
+  // cache: 'reload' = download fresh files, never old copies from the browser cache.
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS.map(url => new Request(url, { cache: 'reload' })))));
   self.skipWaiting();
 });
 
@@ -26,9 +34,12 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   const req = event.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const origin = new URL(req.url).origin;
+  // Only cache the app's own files and the library. Never cache database calls.
+  if (req.method !== 'GET' || (origin !== location.origin && !CDNS.includes(origin))) return;
   event.respondWith(
-    fetch(req)
+    // "no-cache" = ask the server if the file changed, so updates arrive at once.
+    fetch(req, { cache: 'no-cache' })
       .then(res => {
         const copy = res.clone();
         caches.open(CACHE).then(cache => cache.put(req, copy));

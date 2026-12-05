@@ -3,78 +3,101 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#4f46e5">
+  <meta name="theme-color" content="#f6f3ee">
   <meta name="description" content="Track freelance clients, projects, deadlines and payments.">
   <title>Freelance Tracker</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="icon" href="icons/favicon-64.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <!-- Texts with data-i18n* attributes are filled from i18n.js -->
   <header class="topbar">
-    <h1>Freelance Tracker</h1>
+    <div class="brand"><img src="icons/icon-192.png" alt="" class="logo"><h1 data-i18n="appTitle">Freelance Tracker</h1></div>
     <div class="top-actions">
-      <button id="notifyBtn" class="icon-btn" type="button" title="Turn on deadline reminders">🔔</button>
-      <button id="menuBtn" class="icon-btn" type="button" title="Settings and backup">⚙️</button>
+      <button id="syncBtn" class="icon-btn" type="button" hidden>☁️</button>
+      <button id="notifyBtn" class="icon-btn bell-btn off" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <g class="bell-body">
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>
+            <path class="bell-clapper" d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+          </g>
+          <!-- the red "off" line; a background-coloured line under it makes a small gap -->
+          <line class="bell-slash-gap" x1="3" y1="3" x2="21" y2="21"/>
+          <line class="bell-slash" x1="3" y1="3" x2="21" y2="21"/>
+        </svg>
+      </button>
+      <button id="menuBtn" class="icon-btn gear-btn" type="button" data-i18n-title="settingsTitle">
+        <!-- same line style as the bell: thin outline, round corners, colour of the text -->
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10.08 4.85L10.50 2.52L13.50 2.52L13.92 4.85A7.4 7.4 0 0 1 15.70 5.59L17.64 4.23L19.77 6.36L18.41 8.30A7.4 7.4 0 0 1 19.15 10.08L21.48 10.50L21.48 13.50L19.15 13.92A7.4 7.4 0 0 1 18.41 15.70L19.77 17.64L17.64 19.77L15.70 18.41A7.4 7.4 0 0 1 13.92 19.15L13.50 21.48L10.50 21.48L10.08 19.15A7.4 7.4 0 0 1 8.30 18.41L6.36 19.77L4.23 17.64L5.59 15.70A7.4 7.4 0 0 1 4.85 13.92L2.52 13.50L2.52 10.50L4.85 10.08A7.4 7.4 0 0 1 5.59 8.30L4.23 6.36L6.36 4.23L8.30 5.59A7.4 7.4 0 0 1 10.08 4.85Z"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+      </button>
     </div>
   </header>
 
-  <section id="stats" class="stats" aria-label="Summary"></section>
+  <section id="reminderBanner" class="reminder-banner" role="alert" hidden></section>
+
+  <section id="stats" class="stats"></section>
 
   <section class="toolbar">
     <div class="tabs" role="tablist">
-      <button type="button" class="tab" data-view="board" role="tab">Board</button>
-      <button type="button" class="tab" data-view="list" role="tab">List</button>
+      <button type="button" class="tab" data-view="board" role="tab" data-i18n="board">Board</button>
+      <button type="button" class="tab" data-view="list" role="tab" data-i18n="list">List</button>
     </div>
-    <input id="search" type="search" placeholder="Search client or project…" aria-label="Search">
-    <select id="filterStatus" aria-label="Filter by status"></select>
-    <select id="filterPay" aria-label="Filter by payment">
-      <option value="">Any payment</option>
-      <option value="unpaid">Unpaid</option>
-      <option value="paid">Paid</option>
+    <input id="search" type="search" data-i18n-ph="search" data-i18n-title="search">
+    <select id="filterStatus"></select>
+    <select id="filterPay">
+      <option value="" data-i18n="anyPayment">Any payment</option>
+      <option value="unpaid" data-i18n="unpaid">Unpaid</option>
+      <option value="paid" data-i18n="paid">Paid</option>
     </select>
   </section>
 
   <main id="view"></main>
 
-  <button id="addBtn" class="fab" type="button" aria-label="Add project" title="Add project (N)">+</button>
+  <button id="addBtn" class="fab" type="button" data-i18n-title="addProject">+</button>
 
   <!-- Add / edit project -->
   <dialog id="projectDialog">
     <form id="projectForm">
-      <h2 id="dialogTitle">New project</h2>
-      <label>Project name *
-        <input name="name" required autocomplete="off" placeholder="e.g. Logo redesign">
+      <h2 id="dialogTitle"></h2>
+      <label><span data-i18n="projectName"></span>
+        <input name="name" required autocomplete="off" data-i18n-ph="projectNamePh">
       </label>
-      <label>Client *
-        <input name="client" required list="clientList" autocomplete="off" placeholder="e.g. Anna Smith">
+      <label><span data-i18n="client"></span>
+        <input name="client" required list="clientList" autocomplete="off" data-i18n-ph="clientPh">
       </label>
       <datalist id="clientList"></datalist>
       <div class="row">
-        <label>Status
+        <label><span data-i18n="status"></span>
           <select name="status"></select>
         </label>
-        <label>Deadline
+        <label><span data-i18n="deadline"></span>
           <input name="deadline" type="date">
         </label>
       </div>
+      <p class="hint status-hint" id="statusHint"></p>
       <div class="row">
-        <label>Price
+        <label><span data-i18n="price"></span>
           <input name="price" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0">
         </label>
         <label class="check">
-          <input name="paid" type="checkbox"> Paid
+          <input name="paid" type="checkbox"> <span data-i18n="paid"></span>
         </label>
       </div>
-      <label>Notes
-        <textarea name="notes" rows="3" placeholder="Links, contacts, details…"></textarea>
+      <label><span data-i18n="notes"></span>
+        <textarea name="notes" rows="3" data-i18n-ph="notesPh"></textarea>
       </label>
       <div class="dialog-actions">
-        <button type="button" id="deleteBtn" class="danger">Delete</button>
+        <button type="button" id="deleteBtn" class="danger" data-i18n="delete"></button>
         <span class="spacer"></span>
-        <button type="button" id="cancelBtn" class="ghost">Cancel</button>
-        <button type="submit" class="primary">Save</button>
+        <button type="button" id="cancelBtn" class="ghost" data-i18n="cancel"></button>
+        <button type="submit" class="primary" data-i18n="save"></button>
       </div>
     </form>
   </dialog>
@@ -82,26 +105,65 @@
   <!-- Settings and backup -->
   <dialog id="menuDialog">
     <form id="menuForm">
-      <h2>Settings &amp; backup</h2>
-      <label>Currency symbol
-        <input name="currency" maxlength="4" autocomplete="off">
+      <h2 data-i18n="settingsTitle"></h2>
+
+      <div class="row">
+        <label><span data-i18n="language"></span>
+          <select name="lang"></select>
+        </label>
+        <label><span data-i18n="currency"></span>
+          <select name="currency"></select>
+        </label>
+      </div>
+      <label><span data-i18n="theme"></span>
+        <select name="theme"></select>
       </label>
-      <p class="hint">Your data is saved only on this device. Use a backup file to move it to another device.</p>
+
+      <section id="syncSection" class="sync-box" hidden>
+        <h3 data-i18n="syncTitle"></h3>
+        <div id="syncLoggedOut">
+          <p class="hint" data-i18n="syncIntro"></p>
+          <label><span data-i18n="email"></span>
+            <input id="syncEmail" type="email" autocomplete="email" inputmode="email">
+          </label>
+          <label><span data-i18n="password"></span>
+            <input id="syncPassword" type="password" autocomplete="current-password">
+          </label>
+          <div class="menu-buttons">
+            <button type="button" id="signInBtn" class="primary" data-i18n="signIn"></button>
+            <button type="button" id="signUpBtn" class="ghost" data-i18n="createAccount"></button>
+          </div>
+        </div>
+        <div id="syncLoggedIn" hidden>
+          <p class="hint"><span data-i18n="signedInAs"></span> <strong id="syncUser"></strong></p>
+          <p class="hint" id="syncInfo"></p>
+          <div class="menu-buttons">
+            <button type="button" id="syncNowBtn" class="ghost" data-i18n="syncNow"></button>
+            <button type="button" id="signOutBtn" class="ghost" data-i18n="signOut"></button>
+          </div>
+        </div>
+        <p class="hint sync-msg" id="syncMsg"></p>
+      </section>
+
+      <p class="hint" data-i18n="localHint"></p>
       <div class="menu-buttons">
-        <button type="button" id="exportBtn" class="ghost">⬇ Export backup</button>
-        <button type="button" id="importBtn" class="ghost">⬆ Import backup</button>
-        <button type="button" id="csvBtn" class="ghost">📄 Export CSV</button>
+        <button type="button" id="exportBtn" class="ghost" data-i18n="exportBackup"></button>
+        <button type="button" id="importBtn" class="ghost" data-i18n="importBackup"></button>
+        <button type="button" id="csvBtn" class="ghost" data-i18n="exportCsv"></button>
         <input type="file" id="importFile" accept="application/json,.json" hidden>
       </div>
       <div class="dialog-actions">
         <span class="spacer"></span>
-        <button type="submit" class="primary">Done</button>
+        <button type="submit" class="primary" data-i18n="done"></button>
       </div>
     </form>
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+  <script src="config.js"></script>
+  <script src="i18n.js"></script>
   <script src="app.js"></script>
+  <script src="sync.js"></script>
 </body>
 </html>
