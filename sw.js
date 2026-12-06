@@ -1,6 +1,6 @@
 // Service worker: makes the app work offline.
 // Strategy: try the network first (so you always get updates), fall back to the cache when offline.
-const CACHE = 'freelance-tracker-v13';
+const CACHE = 'freelance-tracker-v14';
 // Other sites whose files may be cached for offline use: the Supabase library and the Cute style fonts.
 const CDNS = ['https://cdn.jsdelivr.net', 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 const ASSETS = [

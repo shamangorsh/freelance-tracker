@@ -28,7 +28,7 @@ function load(key, fallback) {
 }
 
 let projects = load(KEYS.projects, []);
-let settings = Object.assign({ currency: 'USD', view: 'board', lang: defaultLanguage(), theme: 'calm' }, load(KEYS.settings, {}));
+let settings = Object.assign({ currency: 'USD', view: 'board', lang: defaultLanguage(), theme: '' }, load(KEYS.settings, {}));
 
 // Currencies in the settings list (ISO codes). The symbol and name come from the browser (Intl).
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'RUB', 'UAH', 'KZT', 'BYN', 'UZS', 'GEL', 'AMD', 'AZN', 'TRY', 'PLN', 'CNY', 'JPY', 'INR', 'VND', 'THB', 'AED', 'CAD', 'AUD'];
@@ -48,12 +48,19 @@ let editingId = null;
 //   ?lang=ru     show a language without saving it
 const params = new URLSearchParams(location.search);
 const DEMO = params.has('demo');
-const THEMES = { calm: '#f6f3ee', cute: '#ffffff', pro: '#0a0c0f' }; // theme -> phone status bar colour
+const THEMES = { light: '#ffffff', dark: '#1e2029', cute: '#ffffff' }; // theme -> phone status bar colour
+// Styles from older versions: show the closest style that still exists.
+const OLD_THEMES = { calm: 'light', 'classic-light': 'light', pro: 'dark' };
+if (OLD_THEMES[settings.theme]) settings.theme = OLD_THEMES[settings.theme];
+/** Until the user picks a style, follow the device: Black in dark mode, Light otherwise. */
+function deviceTheme() {
+  return window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
 if (I18N[params.get('lang')]) settings.lang = params.get('lang');
 if (DEMO) projects = demoProjects();
 
 function applyTheme() {
-  const theme = THEMES[params.get('theme')] ? params.get('theme') : (THEMES[settings.theme] ? settings.theme : 'calm');
+  const theme = THEMES[params.get('theme')] ? params.get('theme') : (THEMES[settings.theme] ? settings.theme : deviceTheme());
   document.documentElement.dataset.theme = theme;
   document.querySelector('meta[name="theme-color"]').content = THEMES[theme];
   if (theme === 'cute') loadCuteFonts();
@@ -508,7 +515,7 @@ function applyLanguage() {
   menuForm.currency.innerHTML = codes.map(code => `<option value="${code}">${esc(currencyLabel(code))}</option>`).join('');
   menuForm.currency.value = settings.currency;
   menuForm.theme.innerHTML = Object.keys(THEMES).map(id => `<option value="${id}">${t('theme.' + id)}</option>`).join('');
-  menuForm.theme.value = document.documentElement.dataset.theme || 'calm';
+  menuForm.theme.value = document.documentElement.dataset.theme || deviceTheme();
   render();
   updateNotifyButton();
   if (typeof Sync !== 'undefined') Sync.refresh();

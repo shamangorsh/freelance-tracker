@@ -296,7 +296,7 @@ label.check input { width: 20px; height: 20px; min-height: 0; }
 
 /* =====================================================================
    THEMES  (⚙️ Settings → Theme, saved as <html data-theme="…">)
-   The base styles above are only a fallback; every theme sets its own colours.
+   The base styles above are the Light style.
    ===================================================================== */
 
 /* Status colours used by the themes (dots, column lines). */
@@ -305,52 +305,26 @@ label.check input { width: 20px; height: 20px; min-height: 0; }
 .column[data-status="review"]   { --st: #f5a524; }
 .column[data-status="done"]     { --st: #2fbf71; }
 
-/* ---------- 1. CALM: light, minimal, warm paper, serif titles ---------- */
-:root[data-theme="calm"] {
-  color-scheme: light;
-  --bg: #f6f3ee;
-  --surface: #fffdfa;
-  --surface-2: #eee9e1;
-  --text: #2d2a26;
-  --muted: #8b857b;
-  --border: #e6e0d6;
-  --primary: #2f6b5a;
-  --primary-text: #ffffff;
-  --danger: #b5483b;
-  --warn: #a86b12;
-  --ok: #3f7d4f;
-  --radius: 18px;
-  --shadow: 0 1px 2px rgba(60, 50, 30, .06);
-}
-[data-theme="calm"] .topbar {
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: blur(8px);
-  border-bottom: 0;
-}
-[data-theme="calm"] .topbar h1,
-[data-theme="calm"] dialog h2 {
-  font-family: Georgia, "Times New Roman", serif;
-  font-weight: 400;
-  font-size: 23px;
-}
-[data-theme="calm"] .stat {
-  background: transparent;
-  border: 0;
-  border-left: 2px solid var(--border);
-  border-radius: 0;
-  padding: 4px 14px;
-}
-[data-theme="calm"] .stat .value { font-weight: 600; font-size: 24px; font-variant-numeric: tabular-nums; } /* numbers: normal (sans-serif) font */
-[data-theme="calm"] .stat.alert { border-left-color: var(--danger); }
-[data-theme="calm"] .column { background: transparent; border: 1px dashed var(--border); }
-[data-theme="calm"] .column h3 { text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 600; color: var(--text); }
-[data-theme="calm"] .column h3 > span:first-child::before { content: "● "; color: var(--st); }
-[data-theme="calm"] .card { border-color: transparent; }
-[data-theme="calm"] .card:hover { border-color: var(--border); }
-[data-theme="calm"] .tab.active { box-shadow: none; }
-[data-theme="calm"] .fab { box-shadow: 0 8px 22px rgba(47, 107, 90, .32); }
+/* ---------- 1. LIGHT = the base styles above (white and indigo, the first version) ---------- */
 
-/* ---------- 2. CUTE: soft and friendly, rounded, one purple accent (fonts: Unbounded, Manrope, Caveat) ---------- */
+/* ---------- 2. BLACK: the dark look of the first version ---------- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #14151b;
+  --surface: #1e2029;
+  --surface-2: #272a35;
+  --text: #e9eaf0;
+  --muted: #9a9fb0;
+  --border: #333746;
+  --primary: #7c74ff;
+  --primary-text: #ffffff;
+  --danger: #ff6b6b;
+  --warn: #ffb13b;
+  --ok: #4cd38a;
+  --shadow: 0 1px 3px rgba(0, 0, 0, .4);
+}
+
+/* ---------- 3. CUTE: soft and friendly, rounded, one purple accent (fonts: Unbounded, Manrope, Caveat) ---------- */
 :root[data-theme="cute"] {
   color-scheme: light;
   --bg: #f7f9ff;
@@ -412,47 +386,9 @@ label.check input { width: 20px; height: 20px; min-height: 0; }
 @keyframes cute-bounce { 30% { transform: scale(1.12); } 60% { transform: scale(.95); } }
 [data-theme="cute"] .bell-slash-gap { stroke: #ffffff; }
 
-/* ---------- 3. PRO: dark, compact, monospace numbers, lime accent ---------- */
-:root[data-theme="pro"] {
-  color-scheme: dark;
-  --bg: #0a0c0f;
-  --surface: #12151a;
-  --surface-2: #1a1e25;
-  --text: #e4e7eb;
-  --muted: #7c8591;
-  --border: #252b33;
-  --primary: #c5f82a;
-  --primary-text: #0a0c0f;
-  --danger: #ff5c5c;
-  --warn: #ffb547;
-  --ok: #3ddc84;
-  --radius: 6px;
-  --shadow: none;
-}
-[data-theme="pro"] body { font-size: 14px; }
-[data-theme="pro"] .topbar h1 { font-size: 14px; text-transform: uppercase; letter-spacing: .14em; }
-[data-theme="pro"] .topbar h1::before { content: "▍"; color: var(--primary); }
-[data-theme="pro"] .stats { gap: 8px; }
-[data-theme="pro"] .stat { padding: 8px 10px; }
-[data-theme="pro"] .stat .label { text-transform: uppercase; letter-spacing: .08em; font-size: 10.5px; }
-[data-theme="pro"] .stat .value,
-[data-theme="pro"] .price,
-[data-theme="pro"] .badge { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
-[data-theme="pro"] .stat .value { color: var(--primary); font-weight: 500; }
-[data-theme="pro"] .stat.alert .value { color: var(--danger); }
-[data-theme="pro"] .column { background: var(--surface); border: 1px solid var(--border); border-top: 2px solid var(--st); padding: 8px; }
-[data-theme="pro"] .column h3 { font-size: 11px; letter-spacing: .1em; }
-[data-theme="pro"] .card { background: var(--surface-2); padding: 8px 10px; margin-bottom: 6px; }
-[data-theme="pro"] .card:hover { border-color: var(--primary); }
-[data-theme="pro"] .badge { border-radius: 4px; }
-[data-theme="pro"] .tabs, [data-theme="pro"] .tab { border-radius: 6px; }
-[data-theme="pro"] .small-btn { border-radius: 4px; }
-[data-theme="pro"] .fab { border-radius: 10px; box-shadow: 0 0 0 1px var(--primary), 0 0 26px rgba(197, 248, 42, .35); }
-
 /* ---------- logo in the header ---------- */
 .brand { display: flex; align-items: center; gap: 10px; }
 .brand .logo { width: 30px; height: 30px; display: block; }
-[data-theme="pro"] .topbar h1::before { content: none; } /* the logo replaces the lime bar */
 
 /* ---------- reminders bell (on = bell, off = bell with a red line) ---------- */
 .bell-btn { display: inline-grid; place-items: center; color: var(--text); }
@@ -465,7 +401,6 @@ label.check input { width: 20px; height: 20px; min-height: 0; }
 }
 .bell-slash { stroke: #e5484d; stroke-width: 2.2; }
 .bell-slash-gap { stroke: var(--surface); stroke-width: 5; } /* = top bar colour */
-[data-theme="calm"] .bell-slash-gap { stroke: var(--bg); }
 .bell-btn.off .bell-slash,
 .bell-btn.off .bell-slash-gap { stroke-dashoffset: 0; }   /* the line draws itself across the bell */
 .bell-btn.off .bell-body { opacity: .55; }
