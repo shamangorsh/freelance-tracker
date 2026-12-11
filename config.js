@@ -3,6 +3,6 @@
 // what the database security rules (supabase-setup.sql) allow.
 // Leave them empty to turn sync off.
 window.FT_CONFIG = {
-  supabaseUrl: '',
-  supabaseKey: '',
+  supabaseUrl: 'https://gzdkomhsubxcpehuhskm.supabase.co',
+  supabaseKey: 'sb_publishable_WzBaut958MSCMH5Ihy5cDQ_jYq9hU82',
 };
