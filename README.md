@@ -32,6 +32,7 @@ A phone needs an **HTTPS** address. Upload this folder to a free static host
 
 ## Limits of version 1
 
-- There is no automatic sync between devices yet. Use Export/Import backup to move data.
+- Sync needs an account (Settings -> Sync between devices). Without it, data stays in one browser; use Export/Import backup to move it.
+- New project from a file: the app reads files in the browser and uploads nothing, but the file name and the first lines of text go into the notes, and notes sync.
 - Reminders appear only when the app or browser is running. They are not server push messages.
 - After you change the files, change `CACHE` in `sw.js` so installed apps update.

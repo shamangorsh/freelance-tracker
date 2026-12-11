@@ -343,6 +343,7 @@ function openProject(id = null) {
   form.price.value = p.price ?? '';
   form.paid.checked = !!p.paid;
   form.notes.value = p.notes || '';
+  $('#importHint').hidden = true;
   updateStatusHint();
   dialog.showModal();
   if (!id) form.name.focus();
@@ -419,8 +420,12 @@ view.addEventListener('dragstart', e => {
   e.dataTransfer.setData('text/plain', card.dataset.id);
   e.dataTransfer.effectAllowed = 'move';
   card.classList.add('dragging');
+  draggingCard = true;
 });
-view.addEventListener('dragend', e => e.target.closest('.card')?.classList.remove('dragging'));
+view.addEventListener('dragend', e => {
+  e.target.closest('.card')?.classList.remove('dragging');
+  draggingCard = false;
+});
 view.addEventListener('dragover', e => {
   const col = e.target.closest('.column');
   if (!col) return;
@@ -441,6 +446,113 @@ view.addEventListener('drop', e => {
   const p = projects.find(x => x.id === id);
   if (p && p.status !== col.dataset.status) update(id, { status: col.dataset.status });
 });
+
+/* ================= New project from a file, text or link ================= */
+// Drop a brief, an e-mail, a document, a picture or a link anywhere on the window (or on a column to pick
+// its status), paste it with Ctrl+V, or use "Fill in from a file" in the project form.
+// importer.js reads it and fills in the form; the user checks it and presses Save.
+
+let draggingCard = false; // true while a project card is dragged inside the app
+const dropOverlay = $('#dropOverlay');
+let overlayTimer;
+
+function isOutsideDrag(e) {
+  if (draggingCard || !e.dataTransfer) return false;
+  const types = [...e.dataTransfer.types];
+  return types.includes('Files') || types.includes('text/uri-list') || types.includes('text/plain');
+}
+
+document.addEventListener('dragover', e => {
+  if (!isOutsideDrag(e)) return;
+  e.preventDefault(); // otherwise the browser opens the file itself
+  e.dataTransfer.dropEffect = 'copy';
+  dropOverlay.hidden = false;
+  // "dragover" repeats while the file is over the window; when it stops, hide the overlay
+  clearTimeout(overlayTimer);
+  overlayTimer = setTimeout(() => {
+    dropOverlay.hidden = true;
+    document.querySelectorAll('.column.drop').forEach(c => c.classList.remove('drop'));
+  }, 250);
+});
+
+document.addEventListener('drop', e => {
+  if (!isOutsideDrag(e)) return;
+  e.preventDefault();
+  clearTimeout(overlayTimer);
+  dropOverlay.hidden = true;
+  const status = e.target.closest?.('.column')?.dataset.status;
+  const dt = e.dataTransfer;
+  // read everything now: the browser empties dataTransfer after this event
+  const input = {
+    files: [...dt.files],
+    url: (dt.getData('text/uri-list') || '').split(/\r?\n/).find(l => l && !l.startsWith('#')) || '',
+    text: dt.getData('text/plain') || '',
+  };
+  if (input.url && input.text.trim() === input.url.trim()) input.text = '';
+  importDraft(input, status);
+});
+
+// Paste a file or text on the main screen (not inside a text field).
+document.addEventListener('paste', e => {
+  if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  if (menuDialog.open) return;
+  const files = [...(e.clipboardData?.files || [])];
+  const text = e.clipboardData?.getData('text/plain') || '';
+  if (!files.length && !text.trim()) return;
+  e.preventDefault();
+  const isLink = /^https?:\/\/\S+$/.test(text.trim());
+  importDraft({ files, text: isLink ? '' : text, url: isLink ? text.trim() : '' });
+});
+
+$('#fromFileBtn').addEventListener('click', () => $('#draftFile').click());
+$('#draftFile').addEventListener('change', e => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (files.length) importDraft({ files });
+});
+
+// "Open with → Freelance Tracker" on a computer where the app is installed (see file_handlers in manifest.json)
+if ('launchQueue' in window) {
+  window.launchQueue.setConsumer(async params => {
+    if (!params.files?.length) return;
+    const files = await Promise.all(params.files.map(h => h.getFile()));
+    importDraft({ files });
+  });
+}
+
+/**
+ * Analyse the input and put the result into the project form.
+ * A new form opens if none is open. In an open form, only empty fields are filled.
+ */
+async function importDraft(input, status) {
+  let draft = null;
+  try {
+    const clients = [...new Set(projects.map(p => p.client).filter(Boolean))];
+    draft = await Importer.analyze(input, { clients, lang: LANG });
+  } catch (err) {
+    console.warn('Import failed:', err);
+  }
+  if (!draft) { toast(t('importFailed')); return; }
+
+  if (!dialog.open) openProject();
+  if (status && !editingId) { form.status.value = status; updateStatusHint(); }
+  const empty = el => el.value.trim() === '';
+  if (draft.name && empty(form.name)) form.name.value = draft.name;
+  if (draft.client && empty(form.client)) form.client.value = draft.client;
+  if (draft.deadline && empty(form.deadline)) form.deadline.value = draft.deadline;
+  if (draft.price !== null && empty(form.price)) form.price.value = draft.price;
+  if (draft.notes) form.notes.value = [form.notes.value.trim(), draft.notes].filter(Boolean).join('\n\n');
+
+  const labels = { name: 'importName', client: 'importClient', deadline: 'importDeadline', price: 'importPrice' };
+  const found = draft.found.map(k => t(labels[k]));
+  const source = draft.source === 'text' ? t('importText') : t('importQuote', { name: draft.source });
+  const hint = $('#importHint');
+  hint.textContent = found.length ? t('importFound', { source, fields: found.join(', ') })
+    : draft.name ? t('importNameOnly', { source })
+    : t('importNothing', { source });
+  hint.hidden = false;
+  (empty(form.name) ? form.name : empty(form.client) ? form.client : form.name).focus();
+}
 
 /* ================= Toolbar ================= */
 
