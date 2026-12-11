@@ -103,52 +103,7 @@ dialog input, dialog select, dialog textarea {
   min-height: 38px;
 }
 
-/* ---------- board ---------- */
-.board {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(220px, 1fr));
-  gap: 12px;
-  padding: 0 16px;
-  align-items: start;
-}
-.column {
-  background: var(--surface-2);
-  border-radius: var(--radius);
-  padding: 10px;
-  min-height: 140px;
-  transition: outline-color .15s;
-  outline: 2px dashed transparent;
-}
-.column.drop { outline-color: var(--primary); }
-.column h3 {
-  margin: 2px 4px 10px;
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: .04em;
-  color: var(--muted);
-  display: flex;
-  justify-content: space-between;
-}
-.column h3 { cursor: help; }
-.column h3 .info { font-size: 11px; opacity: .7; }
 .status-hint { margin-top: -4px; }
-.column .empty { color: var(--muted); font-size: 13px; text-align: center; padding: 18px 0; }
-
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 10px 12px;
-  margin-bottom: 8px;
-  box-shadow: var(--shadow);
-  cursor: pointer;
-}
-.card[draggable="true"] { cursor: grab; }
-.card.dragging { opacity: .4; }
-.card .title { font-weight: 600; }
-.card .client { color: var(--muted); font-size: 13px; }
-.card .meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
-.card .card-actions { display: flex; gap: 6px; margin-top: 8px; }
 
 .badge {
   font-size: 12px;
@@ -197,6 +152,119 @@ dialog input, dialog select, dialog textarea {
 .status-pill.done { color: var(--ok); }
 .nothing { text-align: center; color: var(--muted); padding: 50px 20px; }
 
+/* ---------- grouping by client (board rows and list groups) ---------- */
+.client-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 15px;
+}
+.client-name { font-weight: 650; display: inline-flex; align-items: center; gap: 8px; }
+.client-name b { font-weight: 500; color: var(--muted); }
+.client-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--cc); flex: none; }
+.client-money { font-size: 14px; font-variant-numeric: tabular-nums; }
+.client-unpaid { color: var(--warn); }
+
+.list.grouped { gap: 16px; }
+.list-group { display: flex; flex-direction: column; gap: 8px; border-left: 4px solid var(--cc); padding-left: 10px; }
+.list-group .client-head { padding: 2px 2px 0; }
+
+/* buttons that move a project to the next step */
+.row-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.small-btn.move { white-space: nowrap; }
+.small-btn.ok { border-color: var(--ok); color: var(--ok); }
+.small-btn.ok:hover { background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.paid-mark { display: block; font-size: 11px; color: var(--ok); }
+
+/* folding groups: statuses (В работе, На проверке, Заявка, Готово) and clients */
+.head-alert { display: none; font-size: 12px; font-weight: 600; color: var(--danger); background: color-mix(in srgb, var(--danger) 15%, transparent); padding: 1px 8px; border-radius: 99px; }
+.list-group.fold:not([open]) .head-alert { display: inline-block; } /* a folded group still shows that something is late */
+.list-group.fold { display: block; }
+.list-group.fold > .list-row { margin-top: 8px; }
+.list-group.fold > summary { list-style: none; cursor: pointer; border-radius: 8px; }
+.list-group.fold > summary::-webkit-details-marker { display: none; }
+.list-group.fold > summary:hover .client-name { color: var(--cc); }
+.list-group.fold > summary .client-name::after {
+  content: '▸';
+  display: inline-block;
+  color: var(--muted);
+  transition: transform .2s;
+}
+.list-group.fold[open] > summary .client-name::after { transform: rotate(90deg); }
+.list-group.fold:not([open]) { opacity: .85; }
+.list-group.fold > summary { display: flex; align-items: center; gap: 10px; }
+.list-group.fold > summary .client-head { flex: 1; }
+
+/* "+" in a group title: add a project to this group */
+.group-add {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px dashed var(--cc);
+  background: transparent;
+  color: var(--cc);
+  font-size: 18px;
+  line-height: 1;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  transition: background .15s, transform .15s;
+}
+.group-add:hover { background: color-mix(in srgb, var(--cc) 15%, transparent); transform: scale(1.08); border-style: solid; }
+.group-empty { margin-top: 8px; padding: 12px; border: 1px dashed var(--border); border-radius: 10px; color: var(--muted); font-size: 13px; text-align: center; }
+
+/* subtask progress in the list and on the picture cards */
+.badge.tasks { font-variant-numeric: tabular-nums; }
+.badge.tasks.all-done { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
+/* in the list the badge is a button that opens the checklist */
+.tasks-toggle { border: 1px solid transparent; font-family: inherit; line-height: inherit; cursor: pointer; }
+.tasks-toggle:hover { border-color: var(--border); color: var(--text); }
+.tasks-toggle .chev { display: inline-block; font-size: 10px; transition: transform .2s; }
+.tasks-toggle[aria-expanded="true"] .chev { transform: rotate(180deg); }
+
+/* the checklist under a row: tick subtasks without opening the project */
+.row-tasks {
+  grid-column: 1 / -1;
+  list-style: none;
+  margin: 0;
+  padding: 8px 0 0;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: default;
+}
+.row-tasks label { display: flex; align-items: center; gap: 8px; padding: 3px 4px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+.row-tasks label:hover { background: var(--surface-2); }
+.row-tasks input { width: 17px; height: 17px; margin: 0; flex: none; accent-color: var(--ok); cursor: pointer; }
+.row-tasks span { overflow-wrap: anywhere; }
+.row-tasks .done span { text-decoration: line-through; color: var(--muted); }
+
+/* subtasks in the project form */
+.subtasks-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.subtask-count { font-variant-numeric: tabular-nums; }
+.subtask-list { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.subtask { display: flex; align-items: center; gap: 6px; border-radius: 8px; padding: 2px 4px; }
+.subtask:hover { background: var(--surface-2); }
+.subtask label { flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-size: 15px; cursor: pointer; }
+.subtask label input { width: 18px; height: 18px; min-height: 0; padding: 0; flex: none; accent-color: var(--ok); }
+.subtask label span { overflow-wrap: anywhere; }
+.subtask.done label span { text-decoration: line-through; color: var(--muted); }
+.subtask-del { border: 0; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; padding: 2px 6px; border-radius: 6px; opacity: .5; }
+.subtask:hover .subtask-del, .subtask-del:focus-visible { opacity: 1; }
+.subtask-del:hover { color: var(--danger); }
+.subtask-add { display: flex; gap: 8px; }
+.subtask-add input { flex: 1; min-width: 0; }
+
+@media (max-width: 560px) {
+  .list-row { grid-template-columns: 1fr auto; }
+  .row-actions { grid-column: 1 / -1; }
+}
+
 /* ---------- floating add button ---------- */
 .fab {
   position: fixed;
@@ -235,6 +303,168 @@ dialog textarea { resize: vertical; }
 label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-size: 15px; padding-top: 18px; }
 label.check input { width: 20px; height: 20px; min-height: 0; }
 .dialog-actions { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+
+/* ---------- new project from a file ---------- */
+.dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.dialog-head h2 { margin: 0; }
+.from-file { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: 13px; white-space: nowrap; }
+.import-hint {
+  background: color-mix(in srgb, var(--primary) 9%, transparent);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none; /* the drop still reaches the column under the mouse */
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 24px;
+  border: 3px dashed var(--primary);
+  background: color-mix(in srgb, var(--primary) 7%, transparent);
+  animation: drop-in .15s ease-out;
+}
+.drop-overlay[hidden] { display: none; }
+.drop-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-width: 420px;
+  padding: 16px 22px;
+  text-align: center;
+  background: var(--surface);
+  color: var(--text);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 30px rgba(20, 20, 40, .18);
+}
+.drop-box svg { color: var(--primary); }
+.drop-box span { color: var(--muted); font-size: 13px; }
+@keyframes drop-in { from { opacity: 0; } }
+
+/* a picture dragged over a project card */
+.drop-pic { outline: 3px dashed var(--primary) !important; outline-offset: 2px; }
+
+/* ---------- "Current work" picture board ---------- */
+.picture-board { margin: 22px 16px 0; }
+.pb-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.pb-head h2 { margin: 0; font-size: 18px; }
+.pb-head .hint { flex: 1; }
+.pb-toggle { margin-left: auto; padding: 4px 12px; font-size: 13px; }
+.picture-board.closed .pb-head { margin-bottom: 0; }
+
+.pb-cols { display: grid; grid-template-columns: repeat(3, minmax(230px, 1fr)); gap: 14px; align-items: start; }
+.pb-cols.by-client { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); row-gap: 22px; }
+.pb-group { font-size: 13px; }
+.pb-group .tab { padding: 4px 12px; }
+.pcard-status {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 99px;
+  color: var(--stc);
+  background: color-mix(in srgb, var(--stc) 14%, transparent);
+}
+.pcard-status[data-status="lead"]     { --stc: #7c6cf0; }
+.pcard-status[data-status="progress"] { --stc: #2f8fe8; }
+.pcard-status[data-status="review"]   { --stc: #d9820f; }
+.pb-col[data-status="lead"]     { --pbc: #7c6cf0; }
+.pb-col[data-status="progress"] { --pbc: #2f8fe8; }
+.pb-col[data-status="review"]   { --pbc: #d9820f; }
+
+/* coloured arrow, like a step in a process */
+.pb-arrow {
+  background: var(--pbc);
+  color: #fff;
+  font-weight: 650;
+  font-size: 14px;
+  padding: 9px 26px 9px 14px;
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 0 100%);
+  border-radius: 8px 0 0 8px;
+}
+.pb-arrow b { font-weight: 500; opacity: .85; }
+.pb-sum { font-size: 28px; font-weight: 300; text-align: center; padding: 10px 0 12px; font-variant-numeric: tabular-nums; }
+
+.pb-cards { display: grid; gap: 12px; }
+.pb-empty { color: var(--muted); font-size: 13px; text-align: center; padding: 22px 0; border: 1px dashed var(--border); border-radius: var(--radius); }
+
+.pcard {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--pbc);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition: transform .15s, box-shadow .15s;
+}
+.pcard:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(20, 20, 40, .14); }
+.pcard:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.pcard.late { border-color: var(--danger); border-left-color: var(--danger); }
+.pcard-pic {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: color-mix(in srgb, var(--pbc) 16%, var(--surface));
+  display: grid;
+  place-items: center;
+}
+.pcard-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pcard-letter { font-size: 44px; font-weight: 700; color: var(--pbc); opacity: .5; }
+.pcard-add {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  border: 0;
+  border-radius: 99px;
+  padding: 4px 10px;
+  font-size: 12px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .15);
+  opacity: 0;
+  transition: opacity .15s;
+}
+.pcard:hover .pcard-add, .pcard:focus-within .pcard-add, .pcard-pic.empty .pcard-add { opacity: 1; }
+.pcard-pic.empty .pcard-add { position: static; grid-area: 1 / 1; align-self: end; margin-bottom: 10px; border: 1px dashed var(--pbc); }
+.pcard-pic.empty .pcard-letter { grid-area: 1 / 1; }
+@media (hover: none) { .pcard-add { opacity: 1; } }
+.pcard-body { padding: 10px 12px 12px; }
+.pcard-body .title { font-weight: 650; }
+.pcard-body .client { color: var(--muted); font-size: 13px; }
+.pcard-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.pcard-price { font-weight: 600; font-size: 13px; margin-left: auto; }
+
+[data-theme="cute"] .pb-arrow { border-radius: 99px 0 0 99px; font-family: var(--font-head); font-weight: 700; }
+[data-theme="cute"] .pcard { border-radius: 20px; }
+[data-theme="cute"] .pb-sum { font-family: var(--font-head); font-weight: 700; font-size: 24px; }
+
+@media (max-width: 760px) {
+  .pb-cols { grid-template-columns: 1fr; }
+  .pb-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pcard-letter { font-size: 32px; }
+  .pb-sum { font-size: 22px; padding: 6px 0 8px; }
+}
+
+/* picture in the project form */
+.picture-field > span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.picture-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.picture-preview {
+  width: 96px;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  border: 1px dashed var(--border);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+}
+.picture-preview img { width: 100%; height: 100%; object-fit: cover; }
+.pp-empty { font-size: 11px; color: var(--muted); }
 .spacer { flex: 1; }
 .primary, .ghost, .danger {
   border-radius: 10px;
@@ -284,13 +514,6 @@ label.check input { width: 20px; height: 20px; min-height: 0; }
 /* ---------- mobile ---------- */
 @media (max-width: 760px) {
   .stats { grid-template-columns: repeat(2, 1fr); }
-  .board {
-    display: flex;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    padding-bottom: 8px;
-  }
-  .column { flex: 0 0 82%; scroll-snap-align: start; }
   .toolbar select { flex: 1 1 40%; }
 }
 
@@ -298,12 +521,6 @@ label.check input { width: 20px; height: 20px; min-height: 0; }
    THEMES  (⚙️ Settings → Theme, saved as <html data-theme="…">)
    The base styles above are the Light style.
    ===================================================================== */
-
-/* Status colours used by the themes (dots, column lines). */
-.column[data-status="lead"]     { --st: #8b7cf6; }
-.column[data-status="progress"] { --st: #4ea8ff; }
-.column[data-status="review"]   { --st: #f5a524; }
-.column[data-status="done"]     { --st: #2fbf71; }
 
 /* ---------- 1. LIGHT = the base styles above (white and indigo, the first version) ---------- */
 
@@ -365,15 +582,6 @@ label.check input { width: 20px; height: 20px; min-height: 0; }
   border: 2px solid var(--border); border-radius: 16px;
 }
 [data-theme="cute"] .toolbar input, [data-theme="cute"] .toolbar select { border-radius: 99px; padding-inline: 14px; }
-/* columns: one soft colour, handwritten titles */
-[data-theme="cute"] .column { border-radius: 26px; background: #f4f0ff; }
-[data-theme="cute"] .column h3 {
-  font-family: var(--font-hand); font-weight: 700; font-size: 25px;
-  text-transform: none; letter-spacing: 0; color: var(--primary); margin-bottom: 6px;
-}
-[data-theme="cute"] .card { border: 0; border-radius: 18px; transition: transform .2s cubic-bezier(.3, 1.6, .5, 1); }
-[data-theme="cute"] .card:hover { transform: translateY(-3px) rotate(-.6deg); }
-[data-theme="cute"] .card .title { font-weight: 800; }
 [data-theme="cute"] .badge { font-weight: 700; }
 [data-theme="cute"] .small-btn, [data-theme="cute"] .primary, [data-theme="cute"] .ghost, [data-theme="cute"] .danger {
   border-radius: 99px; font-weight: 800;

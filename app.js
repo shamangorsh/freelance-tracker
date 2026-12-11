@@ -28,7 +28,7 @@ function load(key, fallback) {
 }
 
 let projects = load(KEYS.projects, []);
-let settings = Object.assign({ currency: 'USD', view: 'board', lang: defaultLanguage(), theme: '' }, load(KEYS.settings, {}));
+let settings = Object.assign({ currency: 'USD', lang: defaultLanguage(), theme: '' }, load(KEYS.settings, {}));
 
 // Currencies in the settings list (ISO codes). The symbol and name come from the browser (Intl).
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'RUB', 'UAH', 'KZT', 'BYN', 'UZS', 'GEL', 'AMD', 'AZN', 'TRY', 'PLN', 'CNY', 'JPY', 'INR', 'VND', 'THB', 'AED', 'CAD', 'AUD'];
@@ -92,8 +92,39 @@ function demoProjects() {
     ['Banner set', 'Набор баннеров', 'Mark Lee', 'review', 1, 150, false],
     ['Business cards', 'Визитки', 'Mark Lee', 'done', -10, 120, false],
     ['Brand guide', 'Брендбук', 'Green Cafe', 'done', -5, 600, true],
+    // more projects, so the "By client" groups have something to show
+    ['Online shop design', 'Дизайн интернет-магазина', 'TechStart', 'progress', 9, 2200, false],
+    ['App icon', 'Иконка приложения', 'TechStart', 'review', 2, 180, false],
+    ['Pitch deck', 'Презентация для инвесторов', 'TechStart', 'done', -14, 650, true],
+    ['Email newsletter', 'Email-рассылка', 'TechStart', 'lead', null, 350, false],
+    ['Menu for the café', 'Меню для кафе', 'Green Cafe', 'progress', 3, 400, false],
+    ['Coffee cup stickers', 'Наклейки на стаканы', 'Green Cafe', 'review', 0, 90, false],
+    ['Wedding invitations', 'Свадебные приглашения', 'Olga Petrova', 'progress', 6, 280, false],
+    ['Photo album layout', 'Вёрстка фотоальбома', 'Olga Petrova', 'lead', 30, 500, false],
+    ['Stories templates', 'Шаблоны для сторис', 'Bloom Studio', 'review', -1, 200, false],
+    ['Spring campaign banners', 'Весенние баннеры', 'Bloom Studio', 'lead', 20, 450, false],
+    ['Website texts', 'Тексты для сайта', 'Bloom Studio', 'done', -20, 300, true],
+    ['Book cover', 'Обложка книги', 'Ivan Sokolov', 'progress', 12, 350, false],
+    ['Illustrations (5)', 'Иллюстрации к книге (5)', 'Ivan Sokolov', 'lead', null, 750, false],
+    ['YouTube thumbnails', 'Превью для YouTube', 'Max Fit Gym', 'progress', 1, 120, false],
+    ['Gym flyers', 'Флаеры для спортзала', 'Max Fit Gym', 'done', -3, 160, false],
+    ['T-shirt print', 'Принт на футболки', 'Max Fit Gym', 'review', 4, 220, false],
+    ['Portfolio website', 'Сайт-портфолио', 'Anna Smith', 'lead', 25, 1200, false],
+    ['Logo update', 'Обновление логотипа', 'Anna Smith', 'done', -30, 400, true],
+    ['Packaging design', 'Дизайн упаковки', 'Honey Farm', 'progress', 8, 900, false],
+    ['Label for honey jars', 'Этикетка для мёда', 'Honey Farm', 'review', -4, 250, false],
+    ['Price list', 'Прайс-лист', 'Nails by Kate', 'lead', 7, 80, false],
+    ['Instagram avatar', 'Аватарка для Instagram', 'Nails by Kate', 'done', -8, 60, true],
   ];
+  // subtasks for a few demo projects: [English, Russian, done]
+  const tasks = {
+    0: [['Collect requirements', 'Собрать требования', true], ['Wireframes', 'Вайрфреймы', false]],
+    2: [['Prototype', 'Прототип', true], ['First screen design', 'Дизайн первого экрана', true], ['Mobile version', 'Мобильная версия', false], ['Send the files', 'Передать файлы', false]],
+    7: [['Home page', 'Главная страница', true], ['Product page', 'Карточка товара', false], ['Cart', 'Корзина', false], ['Checkout', 'Оформление заказа', false], ['UI kit', 'UI-кит', false]],
+    12: [['3 sketches', '3 эскиза', true], ['Final version', 'Финальная версия', true], ['Files for print', 'Файлы для печати', true]],
+  };
   return rows.map(([en, ruName, client, status, d, price, paid], i) => ({
+    tasks: (tasks[i] || []).map(([tEn, tRu, done], k) => ({ id: `demo${i}-${k}`, text: ru ? tRu : tEn, done })),
     id: 'demo' + i, name: ru ? ruName : en, client, status,
     deadline: d === null ? null : day(d), price, paid,
     paidAt: paid ? now : null, createdAt: now - i, updatedAt: now,
@@ -198,7 +229,8 @@ function filtered() {
   const status = $('#filterStatus').value;
   const pay = $('#filterPay').value;
   return projects.filter(p => {
-    if (q && !`${p.name} ${p.client} ${p.notes || ''}`.toLowerCase().includes(q)) return false;
+    const subtasks = (p.tasks || []).map(s => s.text).join(' ');
+    if (q && !`${p.name} ${p.client} ${p.notes || ''} ${subtasks}`.toLowerCase().includes(q)) return false;
     if (status && p.status !== status) return false;
     if (pay === 'paid' && !p.paid) return false;
     if (pay === 'unpaid' && p.paid) return false;
@@ -206,10 +238,11 @@ function filtered() {
   });
 }
 
-/** Active before done; then nearest deadline (overdue first); then projects with no deadline. */
+/** Active before done; finished but unpaid before paid; then nearest deadline (overdue first); then no deadline. */
 function byDeadline(a, b) {
   const aDone = a.status === 'done', bDone = b.status === 'done';
   if (aDone !== bDone) return aDone ? 1 : -1;
+  if (aDone && !!a.paid !== !!b.paid) return a.paid ? 1 : -1; // money you still have to get comes first
   if (!a.deadline && !b.deadline) return (b.createdAt || 0) - (a.createdAt || 0);
   if (!a.deadline) return 1;
   if (!b.deadline) return -1;
@@ -221,9 +254,114 @@ function byDeadline(a, b) {
 function render() {
   renderStats();
   renderClients();
-  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === settings.view));
-  $('#filterStatus').hidden = settings.view === 'board';
-  if (settings.view === 'board') renderBoard(); else renderList();
+  document.querySelectorAll('.tab[data-group]').forEach(t => {
+    const on = t.dataset.group === (settings.groupBy || 'status');
+    t.classList.toggle('active', on);
+    t.setAttribute('aria-pressed', on);
+  });
+  renderList();
+  renderPictureBoard();
+}
+
+/* ---------- "Current work" picture board (under the list) ---------- */
+
+const PICTURE_STATUSES = ['lead', 'progress', 'review']; // finished work is not shown here
+
+// Colours for client groups: the same client always gets the same colour.
+const CLIENT_COLORS = ['#7c6cf0', '#2f8fe8', '#d9820f', '#16a34a', '#db2777', '#0891b2', '#9333ea', '#dc2626', '#65a30d', '#c2410c'];
+function clientColor(name) {
+  let h = 0;
+  for (const ch of String(name).toLowerCase()) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return CLIENT_COLORS[h % CLIENT_COLORS.length];
+}
+
+/**
+ * One group per client, in the order of the list. The list is sorted by deadline,
+ * so the client with the most urgent work comes first. "green cafe" and "Green Cafe" are one client.
+ */
+function groupByClient(list) {
+  const byName = new Map();
+  for (const p of list) {
+    const name = (p.client || '').trim() || '—';
+    const key = name.toLowerCase();
+    if (!byName.has(key)) byName.set(key, { label: name, items: [] });
+    const group = byName.get(key);
+    if (group.label === group.label.toLowerCase() && name !== name.toLowerCase()) group.label = name; // "Green Cafe", not "green cafe"
+    group.items.push(p);
+  }
+  return [...byName.values()];
+}
+const sumOf = items => items.reduce((s, p) => s + (Number(p.price) || 0), 0);
+
+/** byClient: the card shows the status (the group already shows the client). */
+function pictureCardHTML(p, byClient = false) {
+  const src = Pictures.url(p.id);
+  const dl = deadlineInfo(p);
+  const price = Number(p.price) > 0 ? `<span class="pcard-price">${money(p.price)}</span>` : '';
+  const letter = esc((p.name || '?').trim().charAt(0).toUpperCase());
+  const second = byClient
+    ? `<span class="pcard-status" data-status="${p.status}">${esc(statusLabel(p.status))}</span>`
+    : `<div class="client">${esc(p.client)}</div>`;
+  return `
+    <article class="pcard ${isOverdue(p) ? 'late' : ''}" data-id="${p.id}" tabindex="0">
+      <div class="pcard-pic ${src ? '' : 'empty'}">
+        ${src ? `<img src="${src}" alt="">` : `<span class="pcard-letter" aria-hidden="true">${letter}</span>`}
+        <button type="button" class="pcard-add" data-action="picture">${src ? '✎ ' + esc(t('changePicture')) : '+ ' + esc(t('addPicture'))}</button>
+      </div>
+      <div class="pcard-body">
+        <div class="title">${esc(p.name)}</div>
+        ${second}
+        ${(dl || price || p.tasks?.length) ? `<div class="pcard-meta">${dl ? `<span class="badge ${dl.cls}">${dl.text}</span>` : ''}${subtaskBadgeHTML(p)}${price}</div>` : ''}
+      </div>
+    </article>`;
+}
+
+function pictureGroupHTML({ label, count, items, attrs, byClient }) {
+  return `
+    <section class="pb-col" ${attrs}>
+      <div class="pb-arrow"><span>${esc(label)}</span> <b>(${count})</b></div>
+      <div class="pb-sum">${money(sumOf(items))}</div>
+      <div class="pb-cards">${items.map(p => pictureCardHTML(p, byClient)).join('') || `<div class="pb-empty">${esc(t('pbEmpty'))}</div>`}</div>
+    </section>`;
+}
+
+function renderPictureBoard() {
+  const box = $('#pictureBoard');
+  const open = settings.pictureBoard !== false;
+  const byClient = settings.pbGroup === 'client';
+  const switcher = open ? `
+      <div class="tabs pb-group" role="group" aria-label="${esc(t('pbGroupBy'))}">
+        <button type="button" class="tab ${byClient ? '' : 'active'}" data-pbgroup="status" aria-pressed="${!byClient}">${esc(t('pbByStatus'))}</button>
+        <button type="button" class="tab ${byClient ? 'active' : ''}" data-pbgroup="client" aria-pressed="${byClient}">${esc(t('pbByClient'))}</button>
+      </div>` : '';
+  const head = `
+    <div class="pb-head">
+      <h2 id="pbTitle">${esc(t('pbTitle'))}</h2>
+      ${open ? `<span class="hint">${esc(t('pbHint'))}</span>` : ''}
+      ${switcher}
+      <button type="button" class="ghost pb-toggle" data-pb="toggle" aria-expanded="${open}">${esc(t(open ? 'pbHide' : 'pbShow'))}</button>
+    </div>`;
+  box.classList.toggle('closed', !open);
+  if (!open) { box.innerHTML = head; return; }
+  const list = filtered().filter(p => PICTURE_STATUSES.includes(p.status)).sort(byDeadline);
+
+  let groups;
+  if (byClient) {
+    groups = groupByClient(list).map(g => ({
+      ...g, count: g.items.length, byClient: true,
+      attrs: `data-client="${esc(g.label)}" style="--pbc: ${clientColor(g.label)}"`,
+    }));
+    if (!groups.length) {
+      box.innerHTML = head + `<div class="pb-empty">${esc(t('pbEmpty'))}</div>`;
+      return;
+    }
+  } else {
+    groups = PICTURE_STATUSES.map(id => {
+      const items = list.filter(p => p.status === id);
+      return { label: statusLabel(id), count: items.length, items, byClient: false, attrs: `data-status="${id}"` };
+    });
+  }
+  box.innerHTML = head + `<div class="pb-cols ${byClient ? 'by-client' : ''}">${groups.map(pictureGroupHTML).join('')}</div>`;
 }
 
 function renderStats() {
@@ -250,59 +388,113 @@ function renderClients() {
   $('#clientList').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
 }
 
-function cardHTML(p) {
-  const dl = deadlineInfo(p);
-  const idx = STATUSES.findIndex(s => s.id === p.status);
-  const next = STATUSES[idx + 1];
-  const price = Number(p.price) > 0
-    ? `<span class="badge ${p.paid ? 'paid' : 'unpaid'}">${money(p.price)} · ${t(p.paid ? 'paidLower' : 'unpaidLower')}</span>`
-    : '';
-  let actions = '';
-  if (next) actions += `<button class="small-btn" data-action="next" title="${esc(t('moveTo', { status: next.label }))}">→ ${esc(next.label)}</button>`;
-  if (p.status === 'done' && !p.paid) actions += `<button class="small-btn pay" data-action="pay">✓ ${t('markPaid')}</button>`;
+const byClientView = () => settings.groupBy === 'client';
+
+/** Title of a group (a client or a status): colour dot, name, number of projects, total money (and what is still unpaid). */
+function clientHeadHTML(g) {
+  const unpaid = sumOf(g.items.filter(p => !p.paid));
+  const total = sumOf(g.items);
+  const late = g.items.filter(isOverdue).length;
+  // a <span>, so it can sit inside the <summary> of a folding group
   return `
-    <article class="card" draggable="true" data-id="${p.id}">
-      <div class="title">${esc(p.name)}</div>
-      <div class="client">${esc(p.client)}</div>
-      ${(dl || price) ? `<div class="meta">${dl ? `<span class="badge ${dl.cls}">${dl.text}</span>` : ''}${price}</div>` : ''}
-      ${actions ? `<div class="card-actions">${actions}</div>` : ''}
-    </article>`;
+    <span class="client-head">
+      <span class="client-name"><i class="client-dot" aria-hidden="true"></i>${esc(g.label)} <b>(${g.items.length})</b>${late ? `<span class="head-alert" title="${esc(t('overdue'))}">⚠ ${late}</span>` : ''}</span>
+      <span class="client-money">${money(total)}${unpaid && unpaid !== total ? ` · <span class="client-unpaid">${esc(t('unpaidLower'))} ${money(unpaid)}</span>` : ''}</span>
+    </span>`;
 }
 
-function renderBoard() {
-  const list = filtered().sort(byDeadline);
-  $('#view').innerHTML = `<div class="board">${STATUSES.map(s => {
-    const items = list.filter(p => p.status === s.id);
-    return `
-      <section class="column" data-status="${s.id}">
-        <h3 title="${esc(s.hint)}"><span>${esc(s.label)} <span class="info">ⓘ</span></span><span>${items.length}</span></h3>
-        ${items.map(cardHTML).join('') || `<div class="empty">${t('dropHere')}</div>`}
-      </section>`;
-  }).join('')}</div>`;
+/**
+ * Buttons that move a project to its next step:
+ * Request → "In progress"; In progress → "Done" (goes to Review);
+ * Review → back "In progress" or "Done"; Done → the payment button.
+ */
+function rowActionsHTML(p) {
+  const move = (to, label, cls = '') =>
+    `<button type="button" class="small-btn move ${cls}" data-action="move" data-to="${to}" title="${esc(t('moveTo', { status: statusLabel(to) }))}">${esc(label)}</button>`;
+  switch (p.status) {
+    case 'lead': return move('progress', '→ ' + statusLabel('progress'));
+    case 'progress': return move('review', '✓ ' + t('finishBtn'), 'ok');
+    case 'review': return move('progress', '↩ ' + statusLabel('progress')) + move('done', '✓ ' + statusLabel('done'), 'ok');
+    default:
+      return `<button type="button" class="small-btn ${p.paid ? '' : 'pay'}" data-action="togglePaid" title="${t('changePayment')}">${p.paid ? '✓ ' + t('paid') : t('unpaid')}</button>`;
+  }
+}
+
+// "By status": work you are doing now comes first, finished work last.
+const LIST_STATUS_ORDER = ['progress', 'review', 'lead', 'done'];
+const STATUS_COLORS = { lead: '#7c6cf0', progress: '#2f8fe8', review: '#d9820f', done: '#16a34a' };
+
+/** In a client group the row hides the client; in a status group it hides the status (the group title shows it). */
+function listRowHTML(p, byClient) {
+  const dl = deadlineInfo(p);
+  const pill = byClient ? `<span class="status-pill ${p.status}">${esc(statusLabel(p.status))}</span>` : '';
+  const tasks = subtaskBadgeHTML(p, true);
+  return `
+      <div class="list-row" data-id="${p.id}">
+        <div>
+          <div class="title">${esc(p.name)}</div>
+          ${byClient ? '' : `<div class="client">${esc(p.client)}</div>`}
+          ${(pill || dl || tasks) ? `<div class="row-meta">${pill}${dl ? `<span class="badge ${dl.cls}">${dl.text}</span>` : ''}${tasks}</div>` : ''}
+        </div>
+        <div class="price">${Number(p.price) > 0 ? money(p.price) : '—'}${p.paid && p.status !== 'done' ? `<small class="paid-mark">✓ ${esc(t('paidLower'))}</small>` : ''}</div>
+        <div class="row-actions">${rowActionsHTML(p)}</div>
+        ${openChecklists.has(p.id) ? rowChecklistHTML(p) : ''}
+      </div>`;
+}
+
+// Rows whose subtask checklist is open (click "☑ 2/4" to open or close it). Kept while the page is open.
+const openChecklists = new Set();
+
+/** The subtasks of a project, right in the list: a tick is saved at once. */
+function rowChecklistHTML(p) {
+  return `
+        <ul class="row-tasks">${(p.tasks || []).map((s, i) => `
+          <li class="${s.done ? 'done' : ''}"><label><input type="checkbox" data-task-index="${i}" ${s.done ? 'checked' : ''}><span>${esc(s.text)}</span></label></li>`).join('')}
+        </ul>`;
+}
+
+/**
+ * Groups fold and unfold. id is a status ('progress', 'done'…) or 'client:<name in small letters>'.
+ * At first every group is open except "Done"; after that each group stays the way you left it
+ * (settings.openGroups). A group always opens by itself when you search, or when the status
+ * filter shows only that group.
+ */
+function groupOpen(id) {
+  if ($('#search').value.trim() !== '' || $('#filterStatus').value === id) return true;
+  const saved = settings.openGroups?.[id];
+  if (typeof saved === 'boolean') return saved;
+  return id === 'done' ? !!settings.doneOpen : true; // doneOpen: saved by the previous version
+}
+
+const filtersOn = () => !!($('#search').value.trim() || $('#filterStatus').value || $('#filterPay').value);
+
+/** "+" in a group title: a new project that already has this group's status (or client). */
+function groupAddHTML(g, byClient) {
+  const data = byClient ? `data-add-client="${esc(g.label)}"` : `data-add-status="${g.id}"`;
+  const label = t('addToGroup', { group: g.label });
+  return `<button type="button" class="group-add" ${data} title="${esc(label)}" aria-label="${esc(label)}">+</button>`;
 }
 
 function renderList() {
   const list = filtered().sort(byDeadline);
-  if (!list.length) {
+  const byClient = byClientView();
+  // By status without filters, all 4 groups are shown, even empty ones, so you can add a project to any of them.
+  const showEmpty = !byClient && !filtersOn();
+  if (!list.length && !showEmpty) {
     $('#view').innerHTML = `<div class="nothing">${t(projects.length ? 'nothingFound' : 'noProjects')}</div>`;
     return;
   }
-  $('#view').innerHTML = `<div class="list">${list.map(p => {
-    const dl = deadlineInfo(p);
-    return `
-      <div class="list-row" data-id="${p.id}">
-        <div>
-          <div class="title">${esc(p.name)}</div>
-          <div class="client">${esc(p.client)}</div>
-          <div class="row-meta">
-            <span class="status-pill ${p.status}">${esc(statusLabel(p.status))}</span>
-            ${dl ? `<span class="badge ${dl.cls}">${dl.text}</span>` : ''}
-          </div>
-        </div>
-        <div class="price">${Number(p.price) > 0 ? money(p.price) : '—'}</div>
-        <button class="small-btn ${p.paid ? '' : 'pay'}" data-action="togglePaid" title="${t('changePayment')}">${p.paid ? '✓ ' + t('paid') : t('unpaid')}</button>
-      </div>`;
-  }).join('')}</div>`;
+  const groups = byClient
+    ? groupByClient(list).map(g => ({ ...g, id: 'client:' + g.label.toLowerCase(), color: clientColor(g.label) }))
+    : LIST_STATUS_ORDER.map(id => ({
+        id, label: statusLabel(id), color: STATUS_COLORS[id],
+        items: list.filter(p => p.status === id),
+      })).filter(g => g.items.length || showEmpty);
+  $('#view').innerHTML = `<div class="list grouped">${groups.map(g => `
+    <details class="list-group fold" data-group="${esc(g.id)}" style="--cc: ${g.color}" ${groupOpen(g.id) ? 'open' : ''}>
+      <summary>${clientHeadHTML(g)}${groupAddHTML(g, byClient)}</summary>
+      ${g.items.map(p => listRowHTML(p, byClient)).join('') || `<div class="group-empty">${esc(t('groupEmpty'))}</div>`}
+    </details>`).join('')}</div>`;
 }
 
 /* ================= Actions ================= */
@@ -316,23 +508,15 @@ function update(id, changes) {
   saveProjects();
 }
 
-function moveToNext(id) {
-  const p = projects.find(x => x.id === id);
-  const idx = STATUSES.findIndex(s => s.id === p.status);
-  const next = STATUSES[idx + 1];
-  if (!next) return;
-  update(id, { status: next.id });
-  toast(t('movedTo', { name: p.name, status: next.label }));
-}
-
 /* ================= Dialog: add / edit ================= */
 
 const dialog = $('#projectDialog');
 const form = $('#projectForm');
 
-function openProject(id = null) {
+/** preset: fields for a new project, e.g. { status: 'review' } or { client: 'Green Cafe' } (the "+" of a group). */
+function openProject(id = null, preset = {}) {
   editingId = id;
-  const p = projects.find(x => x.id === id) || { status: 'lead' };
+  const p = projects.find(x => x.id === id) || { status: 'lead', ...preset };
   form.reset();
   $('#dialogTitle').textContent = t(id ? 'editProject' : 'newProject');
   $('#deleteBtn').hidden = !id;
@@ -343,6 +527,11 @@ function openProject(id = null) {
   form.price.value = p.price ?? '';
   form.paid.checked = !!p.paid;
   form.notes.value = p.notes || '';
+  draftTasks = (p.tasks || []).map(s => ({ ...s })); // a copy: Cancel throws the changes away
+  renderSubtasks();
+  $('#importHint').hidden = true;
+  pendingPicture = null;
+  showPicturePreview();
   updateStatusHint();
   dialog.showModal();
   if (!id) form.name.focus();
@@ -366,17 +555,139 @@ form.addEventListener('submit', e => {
     notes: form.notes.value.trim(),
   };
   if (!data.name || !data.client) return;
+  addSubtask(); // text typed in "New subtask" but not added yet is not lost
+  data.tasks = draftTasks.map(s => ({ ...s }));
 
+  const id = editingId || newId();
   if (editingId) {
     update(editingId, data);
     toast(t('saved'));
   } else {
-    projects.push({ id: newId(), createdAt: Date.now(), updatedAt: Date.now(), paidAt: data.paid ? Date.now() : null, ...data });
+    projects.push({ id, createdAt: Date.now(), updatedAt: Date.now(), paidAt: data.paid ? Date.now() : null, ...data });
     saveProjects();
     toast(t('projectAdded'));
   }
+  savePendingPicture(id);
   dialog.close();
 });
+
+/* ---------- subtasks in the project form ---------- */
+// Like the picture, the list is changed here and saved with the project when the user presses Save.
+let draftTasks = []; // [{ id, text, done }]
+
+function renderSubtasks() {
+  $('#subtaskList').innerHTML = draftTasks.map((s, i) => `
+    <li class="subtask ${s.done ? 'done' : ''}" data-i="${i}">
+      <label><input type="checkbox" ${s.done ? 'checked' : ''}><span>${esc(s.text)}</span></label>
+      <button type="button" class="subtask-del" title="${esc(t('removeSubtask'))}" aria-label="${esc(t('removeSubtask'))}">×</button>
+    </li>`).join('');
+  const done = draftTasks.filter(s => s.done).length;
+  $('#subtaskCount').textContent = draftTasks.length ? t('subtasksDone', { done, total: draftTasks.length }) : '';
+}
+
+function addSubtask() {
+  const input = $('#subtaskInput');
+  const text = input.value.trim();
+  if (!text) return false;
+  draftTasks.push({ id: newId(), text, done: false });
+  input.value = '';
+  renderSubtasks();
+  return true;
+}
+
+$('#subtaskAddBtn').addEventListener('click', () => { addSubtask(); $('#subtaskInput').focus(); });
+$('#subtaskInput').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.isComposing) return;
+  e.preventDefault(); // Enter adds a subtask; it does not save the whole form
+  addSubtask();
+});
+$('#subtaskList').addEventListener('change', e => {
+  const li = e.target.closest('.subtask');
+  if (!li) return;
+  draftTasks[li.dataset.i].done = e.target.checked;
+  renderSubtasks();
+});
+$('#subtaskList').addEventListener('click', e => {
+  if (!e.target.closest('.subtask-del')) return;
+  draftTasks.splice(Number(e.target.closest('.subtask').dataset.i), 1);
+  renderSubtasks();
+});
+
+/**
+ * "☑ 2/5" for the list and the picture cards; empty when the project has no subtasks.
+ * In the list (asButton) it is a button that opens or closes the checklist under the row.
+ */
+function subtaskBadgeHTML(p, asButton = false) {
+  const all = p.tasks || [];
+  if (!all.length) return '';
+  const done = all.filter(s => s.done).length;
+  const cls = `badge tasks ${done === all.length ? 'all-done' : ''}`;
+  const title = esc(t('subtasksDone', { done, total: all.length }));
+  if (!asButton) return `<span class="${cls}" title="${title}">☑ ${done}/${all.length}</span>`;
+  const open = openChecklists.has(p.id);
+  return `<button type="button" class="${cls} tasks-toggle" data-action="tasks" aria-expanded="${open}" title="${title} · ${esc(t(open ? 'hideSubtasks' : 'showSubtasks'))}">☑ ${done}/${all.length} <span class="chev" aria-hidden="true">▾</span></button>`;
+}
+
+/* ---------- picture in the project form ---------- */
+// The chosen picture waits here until the user presses Save: a File, 'remove', or null (no change).
+let pendingPicture = null;
+let previewUrl = '';
+
+function showPicturePreview() {
+  if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = ''; }
+  let src = '';
+  if (pendingPicture instanceof Blob) src = previewUrl = URL.createObjectURL(pendingPicture);
+  else if (pendingPicture !== 'remove' && editingId) src = Pictures.url(editingId);
+  const img = $('#picPreview img');
+  img.hidden = !src;
+  if (src) img.src = src; else img.removeAttribute('src');
+  $('#picPreview .pp-empty').hidden = !!src;
+  $('#picRemove').hidden = !src;
+  $('#picChoose').textContent = t(src ? 'changePicture' : 'choosePicture');
+}
+
+function isPicture(file) {
+  return !!file && (/^image\//.test(file.type) || /\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i.test(file.name || ''));
+}
+
+function savePendingPicture(id) {
+  const pic = pendingPicture;
+  pendingPicture = null;
+  if (pic instanceof Blob) {
+    Pictures.set(id, pic).then(render).catch(() => toast(t('pictureFailed')));
+  } else if (pic === 'remove') {
+    Pictures.remove(id).then(render);
+  }
+}
+
+$('#picChoose').addEventListener('click', () => { pictureTarget = null; $('#picFile').click(); });
+$('#picRemove').addEventListener('click', () => { pendingPicture = 'remove'; showPicturePreview(); });
+
+// Choosing a picture: in the open form it waits for Save; from a card on the picture board it is saved at once.
+let pictureTarget = null;
+function choosePictureFor(id) {
+  pictureTarget = id;
+  $('#picFile').click();
+}
+$('#picFile').addEventListener('change', e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  if (!isPicture(file)) return toast(t('pictureFailed'));
+  if (pictureTarget) {
+    setPictureNow(pictureTarget, file);
+    pictureTarget = null;
+  } else {
+    pendingPicture = file;
+    showPicturePreview();
+  }
+});
+
+function setPictureNow(id, file) {
+  Pictures.set(id, file)
+    .then(() => { render(); toast(t('pictureAdded')); })
+    .catch(() => toast(t('pictureFailed')));
+}
 
 $('#cancelBtn').addEventListener('click', () => dialog.close());
 
@@ -384,6 +695,7 @@ $('#deleteBtn').addEventListener('click', () => {
   const p = projects.find(x => x.id === editingId);
   if (!p || !confirm(t('confirmDelete', { name: p.name }))) return;
   projects = projects.filter(x => x.id !== editingId);
+  Pictures.remove(editingId);
   if (!DEMO) {
     const deleted = load(KEYS.deleted, {});
     deleted[editingId] = Date.now();
@@ -399,12 +711,39 @@ $('#deleteBtn').addEventListener('click', () => {
 const view = $('#view');
 
 view.addEventListener('click', e => {
+  // "+" in a group title: new project in this group (preventDefault: the click must not fold the group)
+  const add = e.target.closest('.group-add');
+  if (add) {
+    e.preventDefault();
+    const preset = add.dataset.addStatus ? { status: add.dataset.addStatus } : { client: add.dataset.addClient };
+    return openProject(null, preset);
+  }
+  // folding group (a status or a client): remember if it is open (the browser opens or closes it after this click)
+  const summary = e.target.closest('summary');
+  if (summary) {
+    const group = summary.parentElement;
+    settings.openGroups = { ...settings.openGroups, [group.dataset.group]: !group.open };
+    delete settings.doneOpen; // replaced by openGroups.done
+    saveSettings();
+    return;
+  }
   const holder = e.target.closest('[data-id]');
   if (!holder) return;
+  if (e.target.closest('.row-tasks')) return; // ticking a subtask is handled in "change" below; it does not open the project
   const id = holder.dataset.id;
-  const action = e.target.closest('[data-action]')?.dataset.action;
-  if (action === 'next') return moveToNext(id);
-  if (action === 'pay') { update(id, { paid: true }); return toast(t('markedPaid')); }
+  const actionEl = e.target.closest('[data-action]');
+  const action = actionEl?.dataset.action;
+  if (action === 'tasks') {
+    if (openChecklists.has(id)) openChecklists.delete(id); else openChecklists.add(id);
+    return renderList();
+  }
+  if (action === 'move') {
+    const p = projects.find(x => x.id === id);
+    const to = actionEl.dataset.to;
+    if (!p || !isStatus(to)) return;
+    update(id, { status: to });
+    return toast(t('movedTo', { name: p.name, status: statusLabel(to) }));
+  }
   if (action === 'togglePaid') {
     const p = projects.find(x => x.id === id);
     return update(id, { paid: !p.paid });
@@ -412,40 +751,180 @@ view.addEventListener('click', e => {
   openProject(id);
 });
 
-// Drag and drop between board columns (mouse). On phones, use the "→" button.
-view.addEventListener('dragstart', e => {
-  const card = e.target.closest('.card');
-  if (!card) return;
-  e.dataTransfer.setData('text/plain', card.dataset.id);
-  e.dataTransfer.effectAllowed = 'move';
-  card.classList.add('dragging');
-});
-view.addEventListener('dragend', e => e.target.closest('.card')?.classList.remove('dragging'));
-view.addEventListener('dragover', e => {
-  const col = e.target.closest('.column');
-  if (!col) return;
-  e.preventDefault();
-  document.querySelectorAll('.column.drop').forEach(c => c !== col && c.classList.remove('drop'));
-  col.classList.add('drop');
-});
-view.addEventListener('dragleave', e => {
-  const col = e.target.closest('.column');
-  if (col && !col.contains(e.relatedTarget)) col.classList.remove('drop');
-});
-view.addEventListener('drop', e => {
-  const col = e.target.closest('.column');
-  if (!col) return;
-  e.preventDefault();
-  col.classList.remove('drop');
-  const id = e.dataTransfer.getData('text/plain');
+// Ticking a subtask in the list saves it at once.
+view.addEventListener('change', e => {
+  const box = e.target.closest('[data-task-index]');
+  if (!box) return;
+  const id = box.closest('[data-id]').dataset.id;
   const p = projects.find(x => x.id === id);
-  if (p && p.status !== col.dataset.status) update(id, { status: col.dataset.status });
+  if (!p?.tasks) return;
+  const index = Number(box.dataset.taskIndex);
+  const tasks = p.tasks.map((s, i) => (i === index ? { ...s, done: box.checked } : s));
+  update(id, { tasks }); // saves and draws the list again
+  view.querySelector(`.list-row[data-id="${CSS.escape(id)}"] [data-task-index="${index}"]`)?.focus(); // keyboard users stay in place
+  if (box.checked && tasks.every(s => s.done)) toast(t('allSubtasksDone', { name: p.name }));
 });
+
+// Picture board: open a project, add a picture, hide or show the board.
+const pictureBoard = $('#pictureBoard');
+pictureBoard.addEventListener('click', e => {
+  if (e.target.closest('[data-pb="toggle"]')) {
+    settings.pictureBoard = settings.pictureBoard === false;
+    saveSettings();
+    return renderPictureBoard();
+  }
+  const group = e.target.closest('[data-pbgroup]');
+  if (group) {
+    settings.pbGroup = group.dataset.pbgroup;
+    saveSettings();
+    return renderPictureBoard();
+  }
+  const card = e.target.closest('[data-id]');
+  if (!card) return;
+  if (e.target.closest('[data-action="picture"]')) return choosePictureFor(card.dataset.id);
+  openProject(card.dataset.id);
+});
+pictureBoard.addEventListener('keydown', e => {
+  const card = e.target.closest('.pcard');
+  if (card && e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openProject(card.dataset.id); }
+});
+
+/* ================= New project from a file, text or link ================= */
+// Drop a brief, an e-mail, a document, a picture or a link anywhere on the window,
+// paste it with Ctrl+V, or use "Fill in from a file" in the project form.
+// importer.js reads it and fills in the form; the user checks it and presses Save.
+
+const dropOverlay = $('#dropOverlay');
+let overlayTimer;
+
+function isOutsideDrag(e) {
+  if (!e.dataTransfer) return false;
+  const types = [...e.dataTransfer.types];
+  return types.includes('Files') || types.includes('text/uri-list') || types.includes('text/plain');
+}
+
+/** A picture dragged over a project (in the list or on the picture board) becomes that project's picture. */
+function pictureDropTarget(e) {
+  if (dialog.open) return null;
+  const card = e.target.closest?.('#view [data-id], #pictureBoard [data-id]');
+  if (!card) return null;
+  const items = [...(e.dataTransfer.items || [])];
+  const hasPicture = items.some(i => i.kind === 'file' && i.type.startsWith('image/'))
+    || [...e.dataTransfer.files].some(isPicture);
+  return hasPicture ? card : null;
+}
+
+function clearDropMarks() {
+  document.querySelectorAll('.drop-pic').forEach(c => c.classList.remove('drop-pic'));
+}
+
+document.addEventListener('dragover', e => {
+  if (!isOutsideDrag(e)) return;
+  e.preventDefault(); // otherwise the browser opens the file itself
+  e.dataTransfer.dropEffect = 'copy';
+  const card = pictureDropTarget(e);
+  document.querySelectorAll('.drop-pic').forEach(c => c !== card && c.classList.remove('drop-pic'));
+  card?.classList.add('drop-pic');
+  dropOverlay.hidden = !!card; // over a card: "add a picture", not "create a project"
+  // "dragover" repeats while the file is over the window; when it stops, hide the overlay
+  clearTimeout(overlayTimer);
+  overlayTimer = setTimeout(() => {
+    dropOverlay.hidden = true;
+    clearDropMarks();
+  }, 250);
+});
+
+document.addEventListener('drop', e => {
+  if (!isOutsideDrag(e)) return;
+  e.preventDefault();
+  clearTimeout(overlayTimer);
+  dropOverlay.hidden = true;
+  const card = pictureDropTarget(e);
+  clearDropMarks();
+  if (card) {
+    setPictureNow(card.dataset.id, [...e.dataTransfer.files].find(isPicture));
+    return;
+  }
+  const dt = e.dataTransfer;
+  // read everything now: the browser empties dataTransfer after this event
+  const input = {
+    files: [...dt.files],
+    url: (dt.getData('text/uri-list') || '').split(/\r?\n/).find(l => l && !l.startsWith('#')) || '',
+    text: dt.getData('text/plain') || '',
+  };
+  if (input.url && input.text.trim() === input.url.trim()) input.text = '';
+  importDraft(input);
+});
+
+// Paste a file or text on the main screen (not inside a text field).
+document.addEventListener('paste', e => {
+  if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  if (menuDialog.open) return;
+  const files = [...(e.clipboardData?.files || [])];
+  const text = e.clipboardData?.getData('text/plain') || '';
+  if (!files.length && !text.trim()) return;
+  e.preventDefault();
+  const isLink = /^https?:\/\/\S+$/.test(text.trim());
+  importDraft({ files, text: isLink ? '' : text, url: isLink ? text.trim() : '' });
+});
+
+$('#fromFileBtn').addEventListener('click', () => $('#draftFile').click());
+$('#draftFile').addEventListener('change', e => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (files.length) importDraft({ files });
+});
+
+// "Open with → Freelance Tracker" on a computer where the app is installed (see file_handlers in manifest.json)
+if ('launchQueue' in window) {
+  window.launchQueue.setConsumer(async params => {
+    if (!params.files?.length) return;
+    const files = await Promise.all(params.files.map(h => h.getFile()));
+    importDraft({ files });
+  });
+}
+
+/**
+ * Analyse the input and put the result into the project form.
+ * A new form opens if none is open. In an open form, only empty fields are filled.
+ */
+async function importDraft(input) {
+  let draft = null;
+  try {
+    const clients = [...new Set(projects.map(p => p.client).filter(Boolean))];
+    draft = await Importer.analyze(input, { clients, lang: LANG });
+  } catch (err) {
+    console.warn('Import failed:', err);
+  }
+  if (!draft) { toast(t('importFailed')); return; }
+
+  if (!dialog.open) openProject();
+  // a dropped picture also becomes the project's picture (saved with the project)
+  const picture = (input.files || []).find(isPicture);
+  if (picture) { pendingPicture = picture; showPicturePreview(); }
+  const empty = el => el.value.trim() === '';
+  if (draft.name && empty(form.name)) form.name.value = draft.name;
+  if (draft.client && empty(form.client)) form.client.value = draft.client;
+  if (draft.deadline && empty(form.deadline)) form.deadline.value = draft.deadline;
+  if (draft.price !== null && empty(form.price)) form.price.value = draft.price;
+  if (draft.notes) form.notes.value = [form.notes.value.trim(), draft.notes].filter(Boolean).join('\n\n');
+
+  const labels = { name: 'importName', client: 'importClient', deadline: 'importDeadline', price: 'importPrice' };
+  const found = draft.found.map(k => t(labels[k]));
+  const source = draft.source === 'text' ? t('importText') : t('importQuote', { name: draft.source });
+  const hint = $('#importHint');
+  hint.textContent = found.length ? t('importFound', { source, fields: found.join(', ') })
+    : draft.name ? t('importNameOnly', { source })
+    : t('importNothing', { source });
+  hint.hidden = false;
+  (empty(form.name) ? form.name : empty(form.client) ? form.client : form.name).focus();
+}
 
 /* ================= Toolbar ================= */
 
-document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', () => {
-  settings.view = tab.dataset.view;
+// "By status / By client": changes the list and the "Current work" board together.
+document.querySelectorAll('.tab[data-group]').forEach(tab => tab.addEventListener('click', () => {
+  settings.groupBy = settings.pbGroup = tab.dataset.group;
   saveSettings();
   render();
 }));
@@ -537,8 +1016,9 @@ function download(filename, text, type) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-$('#exportBtn').addEventListener('click', () => {
-  const backup = { app: 'freelance-tracker', version: 1, exportedAt: new Date().toISOString(), settings, projects };
+$('#exportBtn').addEventListener('click', async () => {
+  const pictures = await Pictures.exportAll(projects.map(p => p.id)); // pictures go into the backup too
+  const backup = { app: 'freelance-tracker', version: 1, exportedAt: new Date().toISOString(), settings, projects, pictures };
   download(`freelance-backup-${todayISO()}.json`, JSON.stringify(backup, null, 2), 'application/json');
   toast(t('backupDownloaded'));
 });
@@ -564,6 +1044,7 @@ $('#importFile').addEventListener('change', async e => {
     const now = Date.now();
     projects = list.map(p => ({ ...p, updatedAt: now })); // newest version wins in sync
     if (data.settings?.currency) settings.currency = currencyCode(data.settings.currency);
+    if (data.pictures) await Pictures.importAll(data.pictures).catch(err => console.warn('Pictures not restored:', err));
     saveSettings();
     saveProjects();
     menuDialog.close();
@@ -689,8 +1170,24 @@ function checkReminders() {
 
 /* ================= Start ================= */
 
+/** Simple drawn pictures for the demo projects (one is left without a picture on purpose). */
+function addDemoPictures() {
+  const art = {
+    demo0: ['#e0dcff', '#7c6cf0', '<rect x="120" y="40" width="70" height="140" rx="12" fill="#fff"/><rect x="210" y="55" width="70" height="140" rx="12" fill="#fff" opacity=".85"/><rect x="132" y="62" width="46" height="8" rx="4" fill="#7c6cf0"/><rect x="132" y="80" width="46" height="40" rx="6" fill="#c9c2ff"/><rect x="222" y="77" width="46" height="60" rx="6" fill="#c9c2ff"/>'],
+    demo2: ['#d6ecff', '#2f8fe8', '<rect x="60" y="40" width="280" height="160" rx="10" fill="#fff"/><rect x="60" y="40" width="280" height="22" rx="10" fill="#2f8fe8"/><rect x="80" y="80" width="140" height="14" rx="7" fill="#2f8fe8"/><rect x="80" y="104" width="100" height="10" rx="5" fill="#b9dcff"/><rect x="80" y="136" width="70" height="24" rx="12" fill="#2f8fe8"/><rect x="240" y="78" width="80" height="100" rx="8" fill="#b9dcff"/>'],
+    demo3: ['#ffe0ec', '#e0457b', [0, 1, 2].flatMap(c => [0, 1].map(r => `<rect x="${95 + c * 75}" y="${45 + r * 75}" width="65" height="65" rx="10" fill="${(c + r) % 2 ? '#fff' : '#f7a8c4'}"/>`)).join('')],
+    demo4: ['#fff0d6', '#e08a12', '<rect x="70" y="50" width="260" height="50" rx="8" fill="#fff"/><rect x="90" y="115" width="220" height="40" rx="8" fill="#f8c77a"/><rect x="110" y="168" width="180" height="30" rx="8" fill="#fff"/><circle cx="100" cy="75" r="12" fill="#e08a12"/><rect x="125" y="68" width="150" height="14" rx="7" fill="#e08a12"/>'],
+  };
+  for (const [id, [bg, accent, shapes]] of Object.entries(art)) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240"><defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="${bg}"/><stop offset="1" stop-color="${accent}" stop-opacity=".35"/></linearGradient></defs><rect width="400" height="240" fill="url(#g)"/>${shapes}</svg>`;
+    Pictures.setDemo(id, new Blob([svg], { type: 'image/svg+xml' }));
+  }
+}
+if (DEMO) addDemoPictures();
+
 applyTheme();
 applyLanguage(); // also renders the app
+Pictures.ready.then(render); // show saved pictures as soon as they are loaded
 if (new URLSearchParams(location.search).has('new')) openProject(); // "Add project" app shortcut
 checkReminders();
 setInterval(() => { render(); checkReminders(); }, 30 * 60 * 1000);

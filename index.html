@@ -45,9 +45,9 @@
   <section id="stats" class="stats"></section>
 
   <section class="toolbar">
-    <div class="tabs" role="tablist">
-      <button type="button" class="tab" data-view="board" role="tab" data-i18n="board">Board</button>
-      <button type="button" class="tab" data-view="list" role="tab" data-i18n="list">List</button>
+    <div class="tabs group-tabs" role="group" data-i18n-title="pbGroupBy">
+      <button type="button" class="tab" data-group="status" data-i18n="pbByStatus">By status</button>
+      <button type="button" class="tab" data-group="client" data-i18n="pbByClient">By client</button>
     </div>
     <input id="search" type="search" data-i18n-ph="search" data-i18n-title="search">
     <select id="filterStatus"></select>
@@ -60,12 +60,33 @@
 
   <main id="view"></main>
 
+  <!-- "Current work": big picture cards of active projects, under the main board -->
+  <section id="pictureBoard" class="picture-board" aria-labelledby="pbTitle"></section>
+  <input type="file" id="picFile" accept="image/*" hidden>
+
+  <!-- shown while a file, text or link is dragged over the window -->
+  <div id="dropOverlay" class="drop-overlay" hidden>
+    <div class="drop-box">
+      <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/></svg>
+      <strong data-i18n="dropTitle"></strong>
+      <span data-i18n="dropText"></span>
+    </div>
+  </div>
+
   <button id="addBtn" class="fab" type="button" data-i18n-title="addProject">+</button>
 
   <!-- Add / edit project -->
   <dialog id="projectDialog">
     <form id="projectForm">
-      <h2 id="dialogTitle"></h2>
+      <div class="dialog-head">
+        <h2 id="dialogTitle"></h2>
+        <button type="button" id="fromFileBtn" class="ghost from-file" data-i18n-title="fromFileTitle">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5 12.6 19.9a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg>
+          <span data-i18n="fromFile"></span>
+        </button>
+        <input type="file" id="draftFile" multiple hidden>
+      </div>
+      <p class="hint import-hint" id="importHint" role="status" hidden></p>
       <label><span data-i18n="projectName"></span>
         <input name="name" required autocomplete="off" data-i18n-ph="projectNamePh">
       </label>
@@ -93,6 +114,29 @@
       <label><span data-i18n="notes"></span>
         <textarea name="notes" rows="3" data-i18n-ph="notesPh"></textarea>
       </label>
+      <!-- subtasks: a small checklist inside the project (saved with Save) -->
+      <div class="subtasks-field">
+        <div class="subtasks-head">
+          <span data-i18n="subtasks"></span>
+          <span id="subtaskCount" class="subtask-count"></span>
+        </div>
+        <ul id="subtaskList" class="subtask-list"></ul>
+        <div class="subtask-add">
+          <input id="subtaskInput" autocomplete="off" maxlength="200" data-i18n-ph="subtaskPh">
+          <button type="button" id="subtaskAddBtn" class="ghost" data-i18n="addSubtask"></button>
+        </div>
+      </div>
+      <div class="picture-field">
+        <span data-i18n="picture"></span>
+        <div class="picture-row">
+          <div class="picture-preview" id="picPreview">
+            <img alt="" hidden>
+            <span class="pp-empty" data-i18n="noPicture"></span>
+          </div>
+          <button type="button" id="picChoose" class="ghost"></button>
+          <button type="button" id="picRemove" class="ghost" data-i18n="removePicture"></button>
+        </div>
+      </div>
       <div class="dialog-actions">
         <button type="button" id="deleteBtn" class="danger" data-i18n="delete"></button>
         <span class="spacer"></span>
@@ -163,6 +207,8 @@
 
   <script src="config.js"></script>
   <script src="i18n.js"></script>
+  <script src="importer.js"></script>
+  <script src="pictures.js"></script>
   <script src="app.js"></script>
   <script src="sync.js"></script>
 </body>
