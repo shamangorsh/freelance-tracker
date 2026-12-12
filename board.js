@@ -56,7 +56,7 @@ function boardCardHTML(p, used) {
         <div class="bcard-title"><i class="bdot c-${p.status}"></i><span title="${esc(p.name)}">${esc(p.name)}</span></div>
         ${p.client || p.share ? `<div class="bcard-client">${p.client ? `<span>${esc(p.client)}</span>` : ''}${sharedBadgeHTML(p)}</div>` : ''}
         <div class="bcard-line" title="${esc(`${u.text} · ${money(p.price)}`)}"><span class="${u.cls}">${esc(u.text)}</span> · ${priceOf(p) ? money(p.price) : '—'}${pay}</div>
-        ${tasks.length ? `<button type="button" class="bcard-tasks ${next ? '' : 'all'}" data-action="tasks" aria-expanded="${open}">${next ? (open ? '▼' : '▶') : '✓'} ${done}/${tasks.length}${next ? ' · ' + esc(next.text) : ''}</button>` : ''}
+        ${tasks.length ? `<button type="button" class="bcard-tasks ${next ? '' : 'all'}" data-action="tasks" aria-expanded="${open}">${open ? '▼' : '▶'} ${done}/${tasks.length}${next ? ' · ' + esc(next.text) : ''}</button>` : ''}
         ${open ? rowChecklistHTML(p) : ''}
         <div class="bcard-foot"><span>${p.deadline ? formatDate(p.deadline) : ''}</span><span class="acts">${
           p.status === 'progress' ? boardMove('review', '→ ' + statusLabel('review')) : boardMove('progress', '↩ ' + statusLabel('progress'))
