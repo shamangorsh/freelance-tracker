@@ -123,7 +123,9 @@ function demoProjects() {
     7: [['Home page', 'Главная страница', true], ['Product page', 'Карточка товара', false], ['Cart', 'Корзина', false], ['Checkout', 'Оформление заказа', false], ['UI kit', 'UI-кит', false]],
     12: [['3 sketches', '3 эскиза', true], ['Final version', 'Финальная версия', true], ['Files for print', 'Файлы для печати', true]],
   };
+  const advances = { 2: 500, 8: 150, 14: 300 }; // a few projects with a prepayment
   return rows.map(([en, ruName, client, status, d, price, paid], i) => ({
+    payments: advances[i] ? [{ amount: advances[i], at: now }] : [],
     tasks: (tasks[i] || []).map(([tEn, tRu, done], k) => ({ id: `demo${i}-${k}`, text: ru ? tRu : tEn, done })),
     id: 'demo' + i, name: ru ? ruName : en, client, status,
     deadline: d === null ? null : day(d), price, paid,
@@ -290,16 +292,51 @@ function clientColor(name) {
 function groupByClient(list) {
   const byName = new Map();
   for (const p of list) {
-    const name = (p.client || '').trim() || '—';
-    const key = name.toLowerCase();
-    if (!byName.has(key)) byName.set(key, { label: name, items: [] });
+    const name = (p.client || '').trim();
+    const key = name.toLowerCase(); // '' = projects without a client: one group "No client"
+    if (!byName.has(key)) byName.set(key, { label: name || t('noClient'), none: !name, items: [] });
     const group = byName.get(key);
-    if (group.label === group.label.toLowerCase() && name !== name.toLowerCase()) group.label = name; // "Green Cafe", not "green cafe"
+    if (name && group.label === group.label.toLowerCase() && name !== name.toLowerCase()) group.label = name; // "Green Cafe", not "green cafe"
     group.items.push(p);
   }
   return [...byName.values()];
 }
 const sumOf = items => items.reduce((s, p) => s + (Number(p.price) || 0), 0);
+
+/*
+ * Money received. A project can be paid in parts: p.payments = [{ amount, at }] is the money that came
+ * before the project was fully paid (a prepayment / advance, or part of a salary from a regular employer).
+ * p.paid means "fully paid"; the rest of the price arrived at p.paidAt.
+ */
+const priceOf = p => Number(p.price) || 0;
+const paymentsOf = p => (Array.isArray(p.payments) ? p.payments : []).filter(x => Number(x?.amount) > 0);
+const prepaidOf = p => paymentsOf(p).reduce((s, x) => s + Number(x.amount), 0);
+const receivedOf = p => p.paid ? Math.max(priceOf(p), prepaidOf(p)) : Math.min(prepaidOf(p), priceOf(p) || Infinity);
+const dueOf = p => p.paid ? 0 : Math.max(0, priceOf(p) - prepaidOf(p));
+const receivedSum = items => items.reduce((s, p) => s + receivedOf(p), 0);
+const dueSum = items => items.reduce((s, p) => s + dueOf(p), 0);
+
+/** Money that came for this project in the given month (advances by their date, the rest when fully paid). */
+function earnedIn(p, year, month) {
+  const inMonth = time => { if (!time) return false; const d = new Date(time); return d.getFullYear() === year && d.getMonth() === month; };
+  let sum = paymentsOf(p).filter(x => inMonth(x.at)).reduce((s, x) => s + Number(x.amount), 0);
+  if (p.paid && inMonth(p.paidAt)) sum += Math.max(0, priceOf(p) - prepaidOf(p));
+  return sum;
+}
+
+/** Changes the advances so they add up to `target`: a bigger number is a new payment today, a smaller one takes back the latest ones. */
+function paymentsWithTotal(list, target) {
+  const payments = list.map(x => ({ amount: Number(x.amount), at: x.at }));
+  let diff = target - payments.reduce((s, x) => s + x.amount, 0);
+  if (diff > 0) payments.push({ amount: diff, at: Date.now() });
+  while (diff < 0 && payments.length) {
+    const last = payments[payments.length - 1];
+    const take = Math.min(last.amount, -diff);
+    last.amount -= take; diff += take;
+    if (!last.amount) payments.pop();
+  }
+  return payments;
+}
 
 /*
  * Ready-made covers (covers/*.webp) for cards without a picture of their own.
@@ -370,7 +407,7 @@ function pictureCardHTML(p, byClient = false, usedCovers = {}) {
   const letter = esc((p.name || '?').trim().charAt(0).toUpperCase());
   const second = byClient
     ? `<span class="pcard-status" data-status="${p.status}">${esc(statusLabel(p.status))}</span>`
-    : `<div class="client">${esc(p.client)}</div>`;
+    : p.client ? `<div class="client">${esc(p.client)}</div>` : '';
   return `
     <article class="pcard ${isOverdue(p) ? 'late' : ''}" data-id="${p.id}" tabindex="0">
       <div class="pcard-pic ${src ? '' : 'cover'}">
@@ -440,21 +477,16 @@ function renderStats() {
   const now = new Date();
   const active = projects.filter(p => p.status !== 'done');
   const overdue = projects.filter(isOverdue);
-  // All money not received yet, whatever the status; the finished part is shown below it.
-  const waiting = projects.filter(p => !p.paid);
-  const toBill = waiting.filter(p => p.status === 'done');
-  const earned = projects.filter(p => {
-    if (!p.paid || !p.paidAt) return false;
-    const d = new Date(p.paidAt);
-    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
-  });
-  const sum = list => list.reduce((s, p) => s + (Number(p.price) || 0), 0);
+  // All money not received yet, whatever the status (advances already subtracted); the finished part is shown below it.
+  const waiting = dueSum(projects);
+  const toBill = dueSum(projects.filter(p => p.status === 'done'));
+  const earned = projects.reduce((s, p) => s + earnedIn(p, now.getFullYear(), now.getMonth()), 0);
 
   $('#stats').innerHTML = `
     <div class="stat"><div class="label">${t('activeProjects')}</div><div class="value">${active.length}</div></div>
     <div class="stat ${overdue.length ? 'alert' : ''}"><div class="label">${t('overdue')}</div><div class="value">${overdue.length}</div></div>
-    <div class="stat"><div class="label">${t('waitingPayment')}</div><div class="value">${money(sum(waiting))}</div>${sum(toBill) && sum(toBill) !== sum(waiting) ? `<div class="stat-sub">${esc(t('finishedWork'))} ${money(sum(toBill))}</div>` : ''}</div>
-    <div class="stat"><div class="label">${t('earnedMonth')}</div><div class="value">${money(sum(earned))}</div></div>`;
+    <div class="stat"><div class="label">${t('waitingPayment')}</div><div class="value">${money(waiting)}</div>${toBill && toBill !== waiting ? `<div class="stat-sub">${esc(t('finishedWork'))} ${money(toBill)}</div>` : ''}</div>
+    <div class="stat"><div class="label">${t('earnedMonth')}</div><div class="value">${money(earned)}</div></div>`;
 }
 
 function renderClients() {
@@ -464,16 +496,19 @@ function renderClients() {
 
 const byClientView = () => settings.groupBy === 'client';
 
-/** Title of a group (a client or a status): colour dot, name, number of projects, total money (and what is still unpaid). */
+/** Title of a group (a client or a status): colour dot, name, number of projects, total money ("received ₽X of ₽Y" once some money came). */
 function clientHeadHTML(g) {
-  const unpaid = sumOf(g.items.filter(p => !p.paid));
   const total = sumOf(g.items);
+  const got = receivedSum(g.items);
+  const moneyText = !got || !total ? money(total)
+    : got >= total ? `${money(total)} <span class="client-paid" title="${esc(t('allReceived'))}">✓</span>`
+    : `<span class="client-unpaid">${esc(t('receivedOf', { got: money(got), total: money(total) }))}</span>`;
   const late = g.items.filter(isOverdue).length;
   // a <span>, so it can sit inside the <summary> of a folding group
   return `
     <span class="client-head">
       <span class="client-name"><i class="client-dot" aria-hidden="true"></i>${esc(g.label)} <b>(${g.items.length})</b>${late ? `<span class="head-alert" title="${esc(t('overdue'))}">⚠ ${late}</span>` : ''}</span>
-      <span class="client-money">${money(total)}${unpaid && unpaid !== total ? ` · <span class="client-unpaid">${esc(t('unpaidLower'))} ${money(unpaid)}</span>` : ''}</span>
+      <span class="client-money">${moneyText}</span>
     </span>`;
 }
 
@@ -507,10 +542,10 @@ function listRowHTML(p, byClient) {
       <div class="list-row" data-id="${p.id}">
         <div>
           <div class="title">${esc(p.name)}</div>
-          ${byClient ? '' : `<div class="client">${esc(p.client)}</div>`}
+          ${byClient || !p.client ? '' : `<div class="client">${esc(p.client)}</div>`}
           ${(pill || dl || tasks) ? `<div class="row-meta">${pill}${dl ? `<span class="badge ${dl.cls}">${dl.text}</span>` : ''}${tasks}</div>` : ''}
         </div>
-        <div class="price">${Number(p.price) > 0 ? money(p.price) : '—'}${p.paid && p.status !== 'done' ? `<small class="paid-mark">✓ ${esc(t('paidLower'))}</small>` : ''}</div>
+        <div class="price">${Number(p.price) > 0 ? money(p.price) : '—'}${p.paid && p.status !== 'done' ? `<small class="paid-mark">✓ ${esc(t('paidLower'))}</small>` : !p.paid && prepaidOf(p) ? `<small class="prepaid-mark">${esc(t('receivedShort', { sum: money(receivedOf(p)) }))}</small>` : ''}</div>
         <div class="row-actions">${rowActionsHTML(p)}</div>
         ${openChecklists.has(p.id) ? rowChecklistHTML(p) : ''}
       </div>`;
@@ -544,7 +579,7 @@ const filtersOn = () => !!($('#search').value.trim() || $('#filterStatus').value
 
 /** "+" in a group title: a new project that already has this group's status (or client). */
 function groupAddHTML(g, byClient) {
-  const data = byClient ? `data-add-client="${esc(g.label)}"` : `data-add-status="${g.id}"`;
+  const data = byClient ? `data-add-client="${esc(g.none ? '' : g.label)}"` : `data-add-status="${g.id}"`;
   const label = t('addToGroup', { group: g.label });
   return `<button type="button" class="group-add" ${data} title="${esc(label)}" aria-label="${esc(label)}">+</button>`;
 }
@@ -600,6 +635,9 @@ function openProject(id = null, preset = {}) {
   form.deadline.value = p.deadline || '';
   form.price.value = p.price ?? '';
   form.paid.checked = !!p.paid;
+  form.prepaid.value = prepaidOf(p) || '';
+  draftPayments = paymentsOf(p);
+  updatePrepaidHint();
   form.notes.value = p.notes || '';
   draftTasks = (p.tasks || []).map(s => ({ ...s })); // a copy: Cancel throws the changes away
   editingTask = -1;
@@ -618,6 +656,19 @@ function updateStatusHint() {
 }
 form.status.addEventListener('change', updateStatusHint);
 
+// Advances of the project in the dialog, and a line like "Left to receive: ₽3,000" under the price.
+let draftPayments = [];
+function updatePrepaidHint() {
+  const price = Number(form.price.value) || 0;
+  const got = Number(form.prepaid.value) || 0;
+  const hint = $('#prepaidHint');
+  hint.hidden = !(got > 0) || form.paid.checked;
+  if (hint.hidden) return;
+  const dates = draftPayments.length > 1 ? ' · ' + t('paymentsCount', { n: draftPayments.length }) : '';
+  hint.textContent = price > got ? t('leftToReceive', { sum: money(price - got) }) + dates : '✓ ' + t('allReceived') + dates;
+}
+['input', 'change'].forEach(ev => [form.price, form.prepaid, form.paid].forEach(el => el.addEventListener(ev, updatePrepaidHint)));
+
 form.addEventListener('submit', e => {
   e.preventDefault();
   const data = {
@@ -627,9 +678,10 @@ form.addEventListener('submit', e => {
     deadline: form.deadline.value || null,
     price: form.price.value === '' ? null : Number(form.price.value),
     paid: form.paid.checked,
+    payments: paymentsWithTotal(draftPayments, Math.max(0, Number(form.prepaid.value) || 0)),
     notes: form.notes.value.trim(),
   };
-  if (!data.name || !data.client) return;
+  if (!data.name) return; // the client is optional
   finishSubtaskEdit(true); // a subtask text that is still open is saved too
   addSubtask(); // text typed in "New subtask" but not added yet is not lost
   data.tasks = draftTasks.map(s => ({ ...s }));
@@ -1171,9 +1223,10 @@ $('#exportBtn').addEventListener('click', async () => {
 });
 
 $('#csvBtn').addEventListener('click', () => {
-  const cols = ['name', 'client', 'status', 'deadline', 'price', 'paid', 'notes'];
+  const cols = ['name', 'client', 'status', 'deadline', 'price', 'received', 'paid', 'notes'];
   const cell = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const rows = projects.map(p => cols.map(c => cell(c === 'status' ? statusLabel(p.status) : c === 'paid' ? t(p.paid ? 'yes' : 'no') : p[c])).join(','));
+  const value = (p, c) => c === 'status' ? statusLabel(p.status) : c === 'paid' ? t(p.paid ? 'yes' : 'no') : c === 'received' ? receivedOf(p) : p[c];
+  const rows = projects.map(p => cols.map(c => cell(value(p, c))).join(','));
   download(`freelance-projects-${todayISO()}.csv`, '﻿' + [t('csvHeader'), ...rows].join('\r\n'), 'text/csv');
 });
 
@@ -1185,7 +1238,7 @@ $('#importFile').addEventListener('change', async e => {
   try {
     const data = JSON.parse(await file.text());
     const list = Array.isArray(data) ? data : data.projects;
-    const valid = Array.isArray(list) && list.every(p => p && p.id && p.name && p.client && isStatus(p.status));
+    const valid = Array.isArray(list) && list.every(p => p && p.id && p.name && isStatus(p.status));
     if (!valid) throw new Error('bad file');
     if (!confirm(t('confirmImport', { current: projects.length, count: list.length }))) return;
     const now = Date.now();
@@ -1267,7 +1320,7 @@ function showReminderBanner(items) {
       <button type="button" class="rb-close" aria-label="${esc(t('close'))}" title="${esc(t('close'))}">✕</button>
     </div>
     <ul>${items.map(({ p, text }) => `
-      <li><button type="button" class="rb-item" data-open="${esc(p.id)}"><b>${esc(p.name)}</b> · ${esc(p.client)} — <span class="${text.cls}">${esc(text.label)}</span></button></li>`).join('')}
+      <li><button type="button" class="rb-item" data-open="${esc(p.id)}"><b>${esc(p.name)}</b>${p.client ? ` · ${esc(p.client)}` : ''} — <span class="${text.cls}">${esc(text.label)}</span></button></li>`).join('')}
     </ul>`;
   banner.hidden = false;
 }
@@ -1300,7 +1353,7 @@ function checkReminders() {
     if (canNotify()) {
       for (const { p, d } of due) {
         const key = d < 0 ? 'notifOverdue' : d === 0 ? 'notifToday' : 'notifTomorrow';
-        showNotification(t(key, { name: p.name }), t('notifClient', { client: p.client }), p.id);
+        showNotification(t(key, { name: p.name }), p.client ? t('notifClient', { client: p.client }) : '', p.id);
       }
     } else {
       showReminderBanner(due.map(({ p, d }) => ({
