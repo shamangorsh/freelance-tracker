@@ -32,8 +32,9 @@ function urgency(p) {
   return { cls: n <= 3 ? 'amber' : 'green', text: t('inDays', { n }) };
 }
 
-const boardMove = (to, label, cls = '') =>
-  `<button type="button" class="mini ${cls}" data-action="move" data-to="${to}" title="${esc(t('moveTo', { status: statusLabel(to) }))}">${esc(label)}</button>`;
+/** On small cards (XS, S) only the icon is shown: the words would cover the text. */
+const boardMove = (to, icon, label, cls = '') =>
+  `<button type="button" class="mini ${cls}" data-action="move" data-to="${to}" title="${esc(t('moveTo', { status: statusLabel(to) }))}">${icon}<span class="words"> ${esc(label)}</span></button>`;
 
 /** The project's own picture, or a ready-made cover. draggable=false: the card is dragged, not the picture. */
 function boardPicHTML(p, cls, used) {
@@ -59,8 +60,8 @@ function boardCardHTML(p, used) {
         ${tasks.length ? `<button type="button" class="bcard-tasks ${next ? '' : 'all'}" data-action="tasks" aria-expanded="${open}">${open ? '▼' : '▶'} ${done}/${tasks.length}${next ? ' · ' + esc(next.text) : ''}</button>` : ''}
         ${open ? rowChecklistHTML(p) : ''}
         <div class="bcard-foot"><span>${p.deadline ? formatDate(p.deadline) : ''}</span><span class="acts">${
-          p.status === 'progress' ? boardMove('review', '→ ' + statusLabel('review')) : boardMove('progress', '↩ ' + statusLabel('progress'))
-        }${boardMove('done', '✓ ' + statusLabel('done'), 'ok')}</span></div>
+          p.status === 'progress' ? boardMove('review', '→', statusLabel('review')) : boardMove('progress', '↩', statusLabel('progress'))
+        }${boardMove('done', '✓', statusLabel('done'), 'ok')}</span></div>
       </div>
     </article>`;
 }
@@ -81,11 +82,11 @@ function leadRowHTML(p, used) {
   const n = p.deadline ? daysLeft(p.deadline) : null;
   if (n !== null && n < 0) { meta = esc(t('bLate', { n: -n })); cls = 'red'; }
   else if (n !== null && n <= 7) { meta = esc(n ? t('bIn', { n }) : t('bToday')); cls = 'amber'; }
-  return boardRowHTML(p, { dot: 'c-lead', meta, cls, action: boardMove('progress', t('bStart')) }, used);
+  return boardRowHTML(p, { dot: 'c-lead', meta, cls, action: boardMove('progress', '', t('bStart')) }, used);
 }
 
 function doneRowHTML(p, used) {
-  if (p.paid) return boardRowHTML(p, { dot: 'c-done', meta: money(p.price), action: boardMove('progress', '↩ ' + t('bReopen')) }, used);
+  if (p.paid) return boardRowHTML(p, { dot: 'c-done', meta: money(p.price), action: boardMove('progress', '↩', t('bReopen')) }, used);
   const action = `<button type="button" class="mini ok" data-action="togglePaid">${esc(t('bMarkPaid'))}</button>`;
   return boardRowHTML(p, { dot: 'c-review', meta: money(dueOf(p)), cls: 'amber', action }, used);
 }

@@ -342,6 +342,7 @@ label.check input { width: 20px; height: 20px; min-height: 0; }
 label.check.solo { padding-top: 0; }
 .prepaid-mark { display: block; font-size: 11px; color: var(--muted); }
 .dialog-actions { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+@media (max-width: 480px) { .dialog-actions { gap: 6px; } .dialog-actions .spacer { min-width: 0; } .dialog-actions button { padding-inline: 10px; font-size: 14px; white-space: nowrap; } }
 
 /* ---------- new project from a file ---------- */
 .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -839,17 +840,16 @@ button.stat[aria-pressed="true"], [data-theme="cute"] button.stat[aria-pressed="
 .bcard-tasks:hover { text-decoration: underline; }
 .bcard-tasks.all { color: var(--ok); }
 .bcard .row-tasks { margin: 4px 0; }
-.bcard:has(.row-tasks) .bcard-body { padding-bottom: 32px; } /* place for the buttons, so they do not cover a task */
 .bcard .row-tasks label { font-size: 13px; }
 .bcard .row-tasks li { flex-wrap: wrap; }
-.bcard-foot { display: flex; align-items: center; min-height: 20px; margin-top: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
-.bcard .acts { position: absolute; right: 6px; bottom: 5px; display: flex; gap: 4px; padding: 2px; border-radius: 8px; background: var(--card-h); box-shadow: -8px 0 10px var(--card-h); opacity: 0; pointer-events: none; transition: opacity .12s; }
+.bcard-foot { display: flex; align-items: center; min-height: 24px; margin-top: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.bcard .acts { position: absolute; right: 8px; bottom: 6px; display: flex; gap: 4px; background: var(--card-h); opacity: 0; pointer-events: none; transition: opacity .12s; }
 .bcard:hover .acts, .bcard:focus-within .acts { opacity: 1; pointer-events: auto; }
 .mini { padding: 1px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); font-size: 11.5px; line-height: 18px; white-space: nowrap; }
 .mini:hover { border-color: var(--muted); }
 .mini.ok { color: var(--ok); }
 @media (hover: none) { /* no mouse: the buttons are always visible */
-  .bcard .acts { opacity: 1; pointer-events: auto; background: none; box-shadow: none; }
+  .bcard .acts { opacity: 1; pointer-events: auto; background: none; }
   .brow .mini { display: inline-block; }
 }
 
@@ -865,7 +865,16 @@ button.stat[aria-pressed="true"], [data-theme="cute"] button.stat[aria-pressed="
 /* small cards: the date goes to the right of the second line, so a card is one line lower */
 .board:is([data-size="1"], [data-size="2"]) .bcard-foot { display: contents; }
 .board:is([data-size="1"], [data-size="2"]) .bcard-foot > span:first-child { position: absolute; top: 27px; right: 10px; color: var(--muted); font-size: 12px; white-space: nowrap; }
-.board:is([data-size="1"], [data-size="2"]) .bcard-title + * { padding-right: 50px; }
+.board:is([data-size="1"], [data-size="2"]) .bcard-title + * { padding-right: 62px; }
+/* …and the buttons, without words, take the place of the date */
+.board:is([data-size="1"], [data-size="2"]) .acts { top: 26px; bottom: auto; }
+.board:is([data-size="1"], [data-size="2"]) .acts .words { display: none; }
+.board:is([data-size="1"], [data-size="2"]) .acts .mini { min-width: 26px; min-height: 0; padding: 0 5px; text-align: center; line-height: 15px; }
+.board:is([data-size="1"], [data-size="2"]) .bcard:is(:hover, :focus-within) .bcard-foot > span:first-child { visibility: hidden; }
+@media (hover: none) { /* both are always visible: the date stands before the buttons */
+  .board:is([data-size="1"], [data-size="2"]) .bcard .bcard-foot > span:first-child { right: 70px; visibility: visible; }
+  .board:is([data-size="1"], [data-size="2"]) .bcard-title + * { padding-right: 118px; }
+}
 .board[data-size="3"] .bpic { height: 110px; }
 .board[data-size="4"] .bpic { height: 170px; }
 .board[data-size="4"] .bgrid { --min: 310px; }

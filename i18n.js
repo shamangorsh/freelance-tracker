@@ -153,6 +153,8 @@ const I18N = {
     notesPh: 'Links, contacts, details…',
     delete: 'Delete',
     cancel: 'Cancel',
+    dontSave: 'Don’t save',
+    noName: 'No name',
     save: 'Save',
 
     // messages
@@ -400,6 +402,8 @@ const I18N = {
     notesPh: 'Ссылки, контакты, детали…',
     delete: 'Удалить',
     cancel: 'Отмена',
+    dontSave: 'Не сохранять',
+    noName: 'Без названия',
     save: 'Сохранить',
 
     saved: 'Сохранено',

@@ -714,6 +714,7 @@ const form = $('#projectForm');
 
 /** preset: fields for a new project, e.g. { status: 'review' } or { client: 'Green Cafe' } (the "+" of a group). */
 function openProject(id = null, preset = {}) {
+  leaveForm(true); // the last form, if the browser has not reported its closing yet
   editingId = id;
   const p = projects.find(x => x.id === id) || { status: 'lead', ...preset };
   form.reset();
@@ -729,7 +730,7 @@ function openProject(id = null, preset = {}) {
   draftPayments = paymentsOf(p);
   updatePrepaidHint();
   form.notes.value = p.notes || '';
-  draftTasks = (p.tasks || []).map(s => ({ ...s })); // a copy: Cancel throws the changes away
+  draftTasks = (p.tasks || []).map(s => ({ ...s })); // a copy: "Don't save" throws the changes away
   draftShare = p.share || null;
   openedProject = JSON.parse(JSON.stringify(p));
   if (typeof Shares !== 'undefined') Shares.renderField(id);
@@ -739,6 +740,8 @@ function openProject(id = null, preset = {}) {
   pendingPicture = null;
   showPicturePreview();
   updateStatusHint();
+  formAtStart = JSON.stringify(formData());
+  formLeft = false;
   dialog.showModal();
   if (!id) form.name.focus();
 }
@@ -762,27 +765,35 @@ function updatePrepaidHint() {
 }
 ['input', 'change'].forEach(ev => [form.price, form.prepaid, form.paid].forEach(el => el.addEventListener(ev, updatePrepaidHint)));
 
-form.addEventListener('submit', e => {
-  e.preventDefault();
-  const data = {
+/** What is in the form now. A number or a date that is only half typed does not count: the old one stays. */
+function formData() {
+  const typed = (el, value, old) => el.validity.valid ? value : old ?? null;
+  return {
     name: form.name.value.trim(),
     client: form.client.value.trim(),
     status: form.status.value,
-    deadline: form.deadline.value || null,
-    price: form.price.value === '' ? null : Number(form.price.value),
+    deadline: typed(form.deadline, form.deadline.value || null, openedProject.deadline),
+    price: typed(form.price, form.price.value === '' ? null : Number(form.price.value), openedProject.price),
     paid: form.paid.checked,
-    payments: paymentsWithTotal(draftPayments, Math.max(0, Number(form.prepaid.value) || 0)),
+    payments: form.prepaid.validity.valid ? paymentsWithTotal(draftPayments, Number(form.prepaid.value) || 0) : draftPayments,
     notes: form.notes.value.trim(),
+    tasks: draftTasks.map(s => ({ ...s })),
   };
-  if (!data.name) return; // the client is optional
+}
+
+/** Save the form. When nothing was changed, nothing happens (and an empty new project is not added). */
+function saveForm() {
   finishSubtaskEdit(true); // a subtask text that is still open is saved too
   addSubtask(); // text typed in "New subtask" but not added yet is not lost
-  data.tasks = draftTasks.map(s => ({ ...s }));
+  const data = formData();
+  if (JSON.stringify(data) === formAtStart && !pendingPicture) return;
+  data.name ||= openedProject.name || data.client || t('noName'); // closed without a name
 
   const id = editingId || newId();
   if (editingId) {
     const current = projects.find(p => p.id === editingId);
-    if (current) update(editingId, onlyMyChanges(openedProject, data, current));
+    if (!current) return; // deleted on another device in the meantime
+    update(editingId, onlyMyChanges(openedProject, data, current));
     toast(t('saved'));
   } else {
     statFilter = null; // a new project must be visible
@@ -791,11 +802,36 @@ form.addEventListener('submit', e => {
     toast(t('projectAdded'));
   }
   savePendingPicture(id);
+}
+
+// Every way out of the form saves it: Save, Esc, a click outside, "back" on a phone.
+// Only "Don't save" and "Delete" throw the changes away.
+let formAtStart = ''; // formData() when the form was opened
+let formLeft = true; // the open form is already saved or thrown away
+function leaveForm(save) {
+  if (formLeft) return;
+  formLeft = true;
+  if (save) saveForm();
+}
+function closeForm(save) {
+  leaveForm(save);
   dialog.close();
-});
+}
+form.addEventListener('submit', e => { e.preventDefault(); closeForm(true); });
+dialog.addEventListener('cancel', e => { if (e.target === dialog) leaveForm(true); }); // Esc (the file fields send "cancel" too)
+dialog.addEventListener('close', () => leaveForm(true)); // any other way; this event comes a little late
+
+// A click outside closes the form. The mouse must go down there too: selecting text may end outside.
+let pressedOutside = false;
+const isOutside = e => {
+  const r = dialog.getBoundingClientRect();
+  return e.target === dialog && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+};
+dialog.addEventListener('mousedown', e => { pressedOutside = isOutside(e); });
+dialog.addEventListener('click', e => { if (pressedOutside && isOutside(e)) closeForm(true); });
 
 /* ---------- subtasks in the project form ---------- */
-// Like the picture, the list is changed here and saved with the project when the user presses Save.
+// Like the picture, the list is changed here and saved with the project when the form is closed.
 let draftTasks = []; // [{ id, text, done }]
 let draftShare = null; // who works on the project in the form (p.share), or null
 let openedProject = {}; // the project as it was when the form was opened
@@ -908,7 +944,7 @@ function subtaskBadgeHTML(p, asButton = false) {
 }
 
 /* ---------- picture in the project form ---------- */
-// The chosen picture waits here until the user presses Save: a File, 'remove', or null (no change).
+// The chosen picture waits here until the form is closed: a File, 'remove', or null (no change).
 let pendingPicture = null;
 let previewUrl = '';
 
@@ -980,7 +1016,7 @@ function setPictureNow(id, file) {
     .catch(() => toast(t('pictureFailed')));
 }
 
-$('#cancelBtn').addEventListener('click', () => dialog.close());
+$('#cancelBtn').addEventListener('click', () => closeForm(false));
 
 $('#deleteBtn').addEventListener('click', () => {
   const p = projects.find(x => x.id === editingId);
@@ -994,7 +1030,7 @@ $('#deleteBtn').addEventListener('click', () => {
     localStorage.setItem(KEYS.deleted, JSON.stringify(deleted));
   }
   saveProjects();
-  dialog.close();
+  closeForm(false);
   toast(t('projectDeleted'));
 });
 
