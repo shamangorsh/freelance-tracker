@@ -1,17 +1,17 @@
 'use strict';
 
 /*
- * "One screen" board (beta): requests on the left, current work with pictures in the middle,
- * finished work on the right. It replaces the list and the picture board while the button
- * "One screen" is on (settings.oneScreen; on by default in a computer window). Clicks on buttons and cards are handled in app.js
- * ("View events"); this file draws the board and handles dragging and keys.
+ * "One screen" board: requests on the left, current work with pictures in the middle,
+ * finished work on the right. Computers show it in place of the list and the picture board, which are
+ * for phones. Clicks on buttons and cards are handled in app.js ("View events"); this file draws the board and handles dragging and keys.
  * It is loaded before app.js and uses its helpers (projects, settings, t, esc, money…) only later, when it runs.
  */
 
-// Until the user presses the button: the board in a computer window, the list on a phone or in a small window.
-const bigWindow = matchMedia('(min-width: 1000px) and (min-height: 500px)');
-const isOneScreen = () => settings.oneScreen ?? bigWindow.matches;
-bigWindow.addEventListener('change', () => { if (settings.oneScreen === undefined) render(); });
+// With a mouse: always the board (in a small window its columns stand one under another, see styles.css).
+// Without a mouse: the board on a tablet, the list on a phone.
+const notPhone = matchMedia('(hover: hover), (min-width: 761px) and (min-height: 500px)');
+const isOneScreen = () => notPhone.matches;
+notPhone.addEventListener('change', () => render());
 
 /** What is folded and how big the pictures are, e.g. { lead: true, size: 3 }. No size: S. */
 const boardState = () => settings.board || {};

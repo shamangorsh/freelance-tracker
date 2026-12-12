@@ -46,7 +46,6 @@ let editingId = null;
 //   ?demo=1      show sample projects, save nothing
 //   ?theme=cute  show a theme without saving it
 //   ?lang=ru     show a language without saving it
-//   ?screen=one  (demo only) start with the "One screen" view
 const params = new URLSearchParams(location.search);
 const DEMO = params.has('demo');
 const THEMES = { light: '#ffffff', dark: '#1e2029', cute: '#ffffff', 'cute-dark': '#231c3b' }; // theme -> phone status bar colour
@@ -59,7 +58,7 @@ function deviceTheme() {
 }
 if (I18N[params.get('lang')]) settings.lang = params.get('lang');
 if (DEMO) projects = demoProjects();
-if (DEMO && params.get('screen') === 'one') settings.oneScreen = true; // the demo does not save the button
+delete settings.oneScreen; // the old "One screen" button (versions 33-36)
 
 /** The style to show: from the address (?theme=), then from the settings, then like the device. */
 function currentTheme() {
@@ -284,7 +283,6 @@ function byDeadline(a, b) {
 function render() {
   if (statFilter && !projects.some(STAT_FILTERS[statFilter])) statFilter = null; // nothing left there (e.g. the last late project is finished): show everything again
   document.body.classList.toggle('one-screen', isOneScreen());
-  $('#oneScreenBtn').setAttribute('aria-pressed', isOneScreen());
   renderStats();
   renderClients();
   document.querySelectorAll('.tab[data-group]').forEach(t => {
@@ -1239,12 +1237,6 @@ $('#stats').addEventListener('click', e => {
   if (statFilter) ['#search', '#filterStatus', '#filterPay'].forEach(sel => { $(sel).value = ''; }); // so you see all of them
   render();
   $(`#stats [data-stat="${key}"]`)?.focus({ preventScroll: true }); // the button was drawn again
-});
-$('#oneScreenBtn').addEventListener('click', () => {
-  settings.oneScreen = !isOneScreen();
-  saveSettings();
-  render();
-  scrollTo(0, 0);
 });
 ['#search', '#filterStatus', '#filterPay'].forEach(sel => $(sel).addEventListener('input', render));
 $('#addBtn').addEventListener('click', () => openProject());
