@@ -7,8 +7,9 @@
  *  1. Download all of the user's projects from the cloud.
  *  2. For every project, keep the version with the newest `updatedAt`.
  *     Deleted projects are remembered as "tombstones" so a delete also reaches other devices.
- *  3. Upload the local projects that are newer than the cloud copy.
- *  4. Sync the project pictures (pictures.js explains how).
+ *  3. Exchange the changes of shared projects with the other people (shares.js explains how).
+ *  4. Upload the local projects that are newer than the cloud copy.
+ *  5. Sync the project pictures (pictures.js explains how).
  * The app keeps working offline; sync runs again when the device is back online.
  */
 const Sync = (() => {
@@ -22,6 +23,7 @@ const Sync = (() => {
   let timer = null;
   let running = false;
   let runAgain = false;
+  let pictureTries = 0;
   let status = 'off'; // off | ok | syncing | offline | error
   let message = '';
   let lastSync = Number(localStorage.getItem(LAST_KEY)) || 0;
@@ -48,7 +50,8 @@ const Sync = (() => {
       user = session?.user || null;
       renderUI();
       // Run outside the auth callback (Supabase recommends not awaiting inside it).
-      if (user && user.id !== before) setTimeout(syncNow, 0);
+      if (user?.id !== before) Shares.reset(client);
+      if (user && user.id !== before) setTimeout(() => { Shares.showInvite(); syncNow(); }, 0);
     });
     return true;
   }
@@ -68,7 +71,7 @@ const Sync = (() => {
 
       // --- merge (no "await" here, so edits made during the download are not lost) ---
       const local = new Map(projects.map(p => [p.id, p]));
-      const tombs = load(KEYS.deleted, {});
+      let tombs = load(KEYS.deleted, {});
       const remote = new Map(rows.map(r => [r.id, r]));
       let changed = false;
 
@@ -86,19 +89,6 @@ const Sync = (() => {
         }
       }
 
-      const upload = [];
-      for (const p of local.values()) {
-        const r = remote.get(p.id);
-        if (!r || stamp(p) > Number(r.updated_at)) {
-          upload.push({ user_id: user.id, id: p.id, data: p, updated_at: stamp(p), deleted: false });
-        }
-      }
-      for (const [id, time] of Object.entries(tombs)) {
-        const r = remote.get(id);
-        if (local.has(id) || (r && (r.deleted || Number(r.updated_at) >= time))) continue;
-        upload.push({ user_id: user.id, id, data: {}, updated_at: time, deleted: true });
-      }
-
       localStorage.setItem(KEYS.deleted, JSON.stringify(tombs));
       if (changed) {
         projects = [...local.values()];
@@ -106,7 +96,25 @@ const Sync = (() => {
         render();
       }
 
-      // --- upload ---
+      // --- shared projects; a problem there must not stop the sync of my own projects ---
+      let shareError = null;
+      try { await Shares.sync(client, user); } catch (err) { shareError = err; }
+
+      // --- upload (read the lists again: the user may have changed something meanwhile) ---
+      tombs = load(KEYS.deleted, {});
+      const ids = new Set(projects.map(p => p.id));
+      const upload = [];
+      for (const p of projects) {
+        const r = remote.get(p.id);
+        if (!r || stamp(p) > Number(r.updated_at)) {
+          upload.push({ user_id: user.id, id: p.id, data: p, updated_at: stamp(p), deleted: false });
+        }
+      }
+      for (const [id, time] of Object.entries(tombs)) {
+        const r = remote.get(id);
+        if (ids.has(id) || (r && (r.deleted || Number(r.updated_at) >= time))) continue;
+        upload.push({ user_id: user.id, id, data: {}, updated_at: time, deleted: true });
+      }
       if (upload.length) {
         const { error: upError } = await client.from('projects').upsert(upload, { onConflict: 'user_id,id' });
         if (upError) throw upError;
@@ -118,6 +126,10 @@ const Sync = (() => {
         render();
         runAgain = true; // send the new picture notes to the cloud right away
       }
+      if (shareError) throw shareError;
+      // A shared picture may still be on its way from the other person: look again soon, a few times.
+      if (Pictures.waiting() && pictureTries < 4) { pictureTries++; setTimeout(syncNow, 15000); }
+      else if (!Pictures.waiting()) pictureTries = 0;
 
       lastSync = Date.now();
       localStorage.setItem(LAST_KEY, String(lastSync));
@@ -129,6 +141,13 @@ const Sync = (() => {
       running = false;
       if (runAgain) { runAgain = false; schedule(); }
     }
+  }
+
+  /** Sync now and wait until it is finished (for actions where the next step needs the result). */
+  async function syncFully() {
+    while (running) await new Promise(r => setTimeout(r, 100));
+    await syncNow();
+    if (status === 'error') throw new Error(message);
   }
 
   /** Called by the app after every change: wait a moment, then sync once. */
@@ -229,8 +248,9 @@ const Sync = (() => {
     setInterval(syncNow, 5 * 60 * 1000);
 
     await syncNow();
+    Shares.showInvite();
   }
 
   init();
-  return { schedule, syncNow, refresh: renderUI };
+  return { enabled, schedule, syncNow, syncFully, refresh: renderUI, client: () => client, user: () => user };
 })();

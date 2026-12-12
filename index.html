@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/favicon-64.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=32">
+  <link rel="stylesheet" href="styles.css?v=33">
 </head>
 <body>
   <!-- Texts with data-i18n* attributes are filled from i18n.js -->
@@ -40,6 +40,8 @@
     </div>
   </header>
 
+  <!-- in the "One screen" view (beta) this part is exactly as high as the window -->
+  <div class="first-screen">
   <section id="demoNote" class="demo-note" hidden></section>
 
   <section id="reminderBanner" class="reminder-banner" role="alert" hidden></section>
@@ -58,9 +60,13 @@
       <option value="unpaid" data-i18n="unpaid">Unpaid</option>
       <option value="paid" data-i18n="paid">Paid</option>
     </select>
+    <button type="button" id="oneScreenBtn" class="one-screen-btn" aria-pressed="false" data-i18n-title="oneScreenHint">
+      <span data-i18n="oneScreen"></span> <small>beta</small>
+    </button>
   </section>
 
   <main id="view"></main>
+  </div>
 
   <!-- "Current work": big picture cards of active projects, under the main board -->
   <section id="pictureBoard" class="picture-board" aria-labelledby="pbTitle"></section>
@@ -133,6 +139,14 @@
           <button type="button" id="subtaskAddBtn" class="ghost" data-i18n="addSubtask"></button>
         </div>
       </div>
+      <!-- who works on this project (shares.js) -->
+      <div class="share-field" id="shareField" hidden>
+        <span data-i18n="people"></span>
+        <div class="share-row">
+          <span id="sharePeople"></span>
+          <button type="button" id="shareBtn" class="ghost"></button>
+        </div>
+      </div>
       <div class="picture-field">
         <span data-i18n="picture"></span>
         <div class="picture-row">
@@ -149,6 +163,50 @@
         <span class="spacer"></span>
         <button type="button" id="cancelBtn" class="ghost" data-i18n="cancel"></button>
         <button type="submit" class="primary" data-i18n="save"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Share a project: invite link and the people -->
+  <dialog id="shareDialog">
+    <form id="shareForm">
+      <h2 id="shareTitle"></h2>
+      <p class="hint" data-i18n="shareIntro"></p>
+      <p class="hint" data-i18n="sharePrivate"></p>
+      <ul id="shareMembers" class="share-members"></ul>
+      <label id="shareNameLabel"><span data-i18n="yourName"></span>
+        <input id="shareName" maxlength="40" autocomplete="given-name">
+      </label>
+      <button type="submit" id="shareInvite" class="primary" data-i18n="makeLink"></button>
+      <div id="shareLinkBox" hidden>
+        <div class="share-row">
+          <input id="shareLink" readonly data-i18n-title="makeLink">
+          <button type="button" id="shareCopy" class="primary" data-i18n="copyLink"></button>
+        </div>
+        <p class="hint" data-i18n="linkHint"></p>
+      </div>
+      <p class="hint sync-msg" id="shareMsg" role="status"></p>
+      <div class="dialog-actions">
+        <button type="button" id="shareEnd" class="danger"></button>
+        <span class="spacer"></span>
+        <button type="button" id="shareClose" class="ghost" data-i18n="done"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Opened by an invite link -->
+  <dialog id="joinDialog">
+    <form id="joinForm">
+      <h2 data-i18n="joinTitle"></h2>
+      <p id="joinText"></p>
+      <label id="joinNameLabel"><span data-i18n="yourName"></span>
+        <input id="joinName" maxlength="40" autocomplete="given-name">
+      </label>
+      <p class="hint sync-msg" id="joinMsg" role="status"></p>
+      <div class="dialog-actions">
+        <button type="button" id="joinCancel" class="ghost" data-i18n="notJoin"></button>
+        <span class="spacer"></span>
+        <button type="submit" id="joinBtn" class="primary"></button>
       </div>
     </form>
   </dialog>
@@ -212,11 +270,12 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="config.js?v=32"></script>
-  <script src="i18n.js?v=32"></script>
-  <script src="importer.js?v=32"></script>
-  <script src="pictures.js?v=32"></script>
-  <script src="app.js?v=32"></script>
-  <script src="sync.js?v=32"></script>
+  <script src="config.js?v=33"></script>
+  <script src="i18n.js?v=33"></script>
+  <script src="importer.js?v=33"></script>
+  <script src="pictures.js?v=33"></script>
+  <script src="app.js?v=33"></script>
+  <script src="shares.js?v=33"></script>
+  <script src="sync.js?v=33"></script>
 </body>
 </html>

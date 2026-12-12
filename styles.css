@@ -246,6 +246,32 @@ dialog input, dialog select, dialog textarea {
 .row-tasks span { overflow-wrap: anywhere; }
 .row-tasks .done span { text-decoration: line-through; color: var(--muted); }
 
+/* shared projects */
+.badge.shared { background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); }
+.row-tasks li { display: flex; align-items: center; gap: 8px; }
+.row-tasks li label { flex: 1; min-width: 0; }
+.row-tasks .task-who, .subtask .task-who {
+  flex: none; width: auto; max-width: 130px; min-height: 0; height: 28px; padding: 0 6px;
+  font-size: 13px; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
+}
+.task-by { flex: none; color: var(--ok); font-size: 12px; white-space: nowrap; }
+/* in the form on a phone, "who does it" goes under the task text */
+@media (max-width: 600px) {
+  .subtask:has(.task-who) { flex-wrap: wrap; }
+  .subtask:has(.task-who) label { flex: 1 1 calc(100% - 90px); }
+  .subtask .task-who, .subtask .task-by { order: 2; }
+  .subtask .task-by { margin-left: 26px; }
+  .subtask .task-who:only-of-type { margin-left: 26px; }
+}
+.share-field > span { font-size: 13px; color: var(--muted); }
+.share-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.share-row > span, .share-row > input { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#shareField[hidden], #shareDialog [hidden], #joinDialog [hidden] { display: none !important; }
+.share-members { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.share-members:empty { display: none; }
+.share-members li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#shareLinkBox .hint { margin-top: 6px; }
+
 /* subtasks in the project form */
 .subtasks-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
 .subtask-count { font-variant-numeric: tabular-nums; }
@@ -309,6 +335,8 @@ dialog label { display: flex; flex-direction: column; gap: 4px; font-size: 13px;
 dialog label > input, dialog label > select, dialog label > textarea { color: var(--text); font-size: 15px; }
 dialog textarea { resize: vertical; }
 .row { display: flex; gap: 10px; }
+.row > label { min-width: 0; } /* two fields side by side must fit on a phone */
+.row > label > input, .row > label > select { width: 100%; min-width: 0; }
 label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-size: 15px; padding-top: 18px; }
 label.check input { width: 20px; height: 20px; min-height: 0; }
 label.check.solo { padding-top: 0; }
@@ -604,7 +632,30 @@ label.check.solo { padding-top: 0; }
 [data-theme="cute"] .fab { box-shadow: 0 10px 24px rgba(134, 69, 247, .4); }
 [data-theme="cute"] .fab:hover { animation: cute-bounce .5s; }
 @keyframes cute-bounce { 30% { transform: scale(1.12); } 60% { transform: scale(.95); } }
-[data-theme="cute"] .bell-slash-gap { stroke: #ffffff; }
+[data-theme="cute"] .bell-slash-gap { stroke: var(--surface); }
+
+/* ---------- 4. CUTE DARK: the same shapes and fonts as Cute, in dark plum with a lilac accent ---------- */
+:root[data-theme="cute"][data-tone="dark"] {
+  color-scheme: dark;
+  --bg: #17122a;
+  --surface: #231c3b;
+  --surface-2: #2e264b;
+  --text: #f2edff;
+  --muted: #aaa1ca;
+  --border: #3f3564;
+  --primary: #b997ff;
+  --primary-text: #1d1433; /* dark text: white is hard to read on lilac */
+  --danger: #ff8593;
+  --warn: #ffbe6b;
+  --ok: #66dda6;
+  --shadow: 0 10px 28px rgba(8, 4, 24, .45);
+}
+[data-theme="cute"][data-tone="dark"] .stat { background: #2c2349; }
+[data-theme="cute"][data-tone="dark"] .fab { box-shadow: 0 10px 26px rgba(185, 151, 255, .3); }
+[data-theme="cute"][data-tone="dark"] .status-pill.lead { color: #c3a6ff; }
+[data-theme="cute"][data-tone="dark"] .pcard-status { color: color-mix(in srgb, var(--stc) 60%, #ffffff); background: color-mix(in srgb, var(--stc) 26%, transparent); }
+[data-theme="cute"][data-tone="dark"] .pcard:hover { box-shadow: 0 10px 26px rgba(8, 4, 24, .6); }
+[data-theme="cute"][data-tone="dark"] .pcard-pic.cover img { filter: brightness(.9); }
 
 /* ---------- logo in the header ---------- */
 .brand { display: flex; align-items: center; gap: 10px; }
@@ -695,3 +746,97 @@ label.check.solo { padding-top: 0; }
   .gear-btn:hover svg { transform: none; }
   .gear-btn.spin svg { animation: none; }
 }
+
+/* =====================================================================
+   "ONE SCREEN" VIEW (beta): the list as columns, for a big monitor.
+   app.js sets body.one-screen. The picture board below does not change.
+   ===================================================================== */
+.first-screen { display: contents; } /* the normal view: as if this box was not there */
+.one-screen-btn { border: 1px solid var(--border); background: var(--surface); border-radius: 10px; padding: 0 12px; min-height: 38px; white-space: nowrap; }
+.one-screen-btn:hover { background: var(--surface-2); }
+.one-screen-btn small { color: var(--primary); font-weight: 600; }
+.one-screen-btn[aria-pressed="true"] { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 14%, transparent); }
+
+.one-screen { --top: 56px; }
+.one-screen .topbar { height: var(--top); padding-block: 0; }
+[data-theme="cute"] .one-screen .topbar { height: calc(var(--top) - 8px); margin: 4px 12px; top: 4px; }
+.one-screen .first-screen {
+  height: calc(100dvh - var(--top));
+  display: grid;
+  grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr);
+  grid-template-areas: "note" "banner" "tools" "view";
+}
+/* notes, search and numbers: as low as possible */
+.one-screen .demo-note { grid-area: note; margin-top: 8px; padding-block: 5px; font-size: 13px; }
+.one-screen .reminder-banner { grid-area: banner; margin-top: 8px; padding: 4px 8px 4px 14px; display: flex; align-items: center; gap: 6px 20px; }
+.one-screen .reminder-banner[hidden] { display: none; }
+.one-screen .reminder-banner .rb-head { display: contents; }
+.one-screen .reminder-banner .rb-close { order: 1; }
+.one-screen .reminder-banner ul { flex: 1; margin: 0; flex-direction: row; flex-wrap: wrap; gap: 0 20px; max-height: 60px; overflow-y: auto; }
+.one-screen .reminder-banner .rb-item { width: auto; }
+.one-screen .toolbar { grid-area: tools; padding: 8px 16px; flex-wrap: nowrap; }
+.one-screen .toolbar input[type="search"] { flex: 1 1 120px; min-width: 0; }
+.one-screen .tab { white-space: nowrap; padding-inline: 10px; }
+/* the numbers move to the free place in the top bar */
+.one-screen .stats { position: fixed; z-index: 10; top: 9px; right: 220px; display: flex; gap: 6px; padding: 0; }
+.one-screen .stat { padding: 2px 12px; display: grid; align-content: center; min-height: 38px; }
+.one-screen .stat .label, .one-screen .stat .stat-sub { font-size: 11px; line-height: 1.25; white-space: nowrap; margin: 0; }
+.one-screen .stat .value { font-size: 15px; line-height: 1.25; margin: 0; }
+.one-screen .stat .stat-sub { display: none; }
+
+/* the columns */
+.one-screen #view { grid-area: view; min-height: 0; }
+.one-screen .list.grouped { height: 100%; flex-direction: row; gap: 12px; padding-bottom: 8px; }
+.one-screen .list-group.fold {
+  flex: 1 1 0; min-width: 0; height: 100%;
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  border: 1px solid var(--border); border-top: 4px solid var(--cc); border-radius: 12px;
+  background: color-mix(in srgb, var(--cc) 5%, var(--surface-2));
+  padding: 0 10px 4px;
+  container-type: inline-size;
+}
+.one-screen .list-group.fold > summary {
+  position: sticky; top: 0; z-index: 1; margin: 0 -10px; padding: 8px 12px; border-radius: 0;
+  background: color-mix(in srgb, var(--cc) 5%, var(--surface-2));
+}
+.one-screen .list-group .client-head { padding: 0; }
+.one-screen .list-group.fold > .list-row { margin-top: 0; margin-bottom: 5px; }
+.one-screen .list-row { padding: 3px 10px; gap: 1px 12px; }
+.one-screen .list-row .title, .one-screen .list-row .client { display: inline; }
+.one-screen .list-row .client { margin-left: 6px; }
+.one-screen .row-meta { margin-top: 3px; }
+.one-screen .list-row .price { min-width: 0; }
+@container (max-width: 520px) { /* a narrow column: the buttons go under the price */
+  .one-screen .list-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .one-screen .list-row > div:first-child { grid-row: 1 / span 2; }
+  .one-screen .row-actions { grid-column: 2; }
+  .one-screen .row-actions .small-btn { padding: 1px 8px; min-height: 0; line-height: 1.4; }
+  .one-screen .list-row .price { line-height: 1.3; }
+  .one-screen .list-row > div:first-child { line-height: 1.35; }
+  .one-screen .row-meta { margin-top: 2px; }
+  .one-screen .list-row .price small { display: inline; margin-left: 6px; }
+}
+
+/* a folded group is a narrow strip with a vertical title; a click opens it */
+.one-screen .list-group.fold:not([open]) { flex: 0 0 46px; padding: 0; overflow: hidden; container-type: normal; }
+.one-screen .list-group.fold:not([open]) > summary {
+  position: static; margin: 0; padding: 8px 0; height: 100%; flex-direction: column-reverse; justify-content: flex-end; background: none;
+}
+.one-screen .list-group.fold:not([open]) .client-head { flex: none; writing-mode: vertical-rl; justify-content: flex-start; }
+.one-screen .list-group.fold:not([open]) .client-money { display: none; }
+
+/* "By client": there can be many clients, so they flow into several columns */
+.one-screen #view:has(.by-client) { overflow-y: auto; scrollbar-width: thin; }
+.one-screen .list.grouped.by-client { display: block; height: auto; columns: 340px 4; column-gap: 12px; }
+.one-screen .by-client .list-group.fold { height: auto; overflow: visible; break-inside: avoid; margin-bottom: 12px; }
+.one-screen .by-client .list-group.fold > summary { position: static; border-radius: 10px; }
+.one-screen .by-client .list-group.fold:not([open]) { padding: 0 10px; container-type: inline-size; }
+.one-screen .by-client .list-group.fold:not([open]) > summary { height: auto; margin: 0 -10px; padding: 8px 12px; flex-direction: row; justify-content: flex-start; }
+.one-screen .by-client .list-group.fold:not([open]) .client-head { flex: 1; writing-mode: horizontal-tb; justify-content: space-between; }
+.one-screen .by-client .list-group.fold:not([open]) .client-money { display: inline; }
+
+/* the big "+" would cover the last column: it moves to the top bar */
+.one-screen .fab { top: 9px; bottom: auto; right: 166px; width: 38px; height: 38px; font-size: 24px; box-shadow: none; }
+
+/* no columns on a phone, so no button there */
+@media (hover: none) and (max-width: 760px) { .one-screen-btn { display: none; } }

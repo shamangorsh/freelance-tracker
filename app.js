@@ -46,9 +46,10 @@ let editingId = null;
 //   ?demo=1      show sample projects, save nothing
 //   ?theme=cute  show a theme without saving it
 //   ?lang=ru     show a language without saving it
+//   ?screen=one  (demo only) start with the "One screen" view
 const params = new URLSearchParams(location.search);
 const DEMO = params.has('demo');
-const THEMES = { light: '#ffffff', dark: '#1e2029', cute: '#ffffff' }; // theme -> phone status bar colour
+const THEMES = { light: '#ffffff', dark: '#1e2029', cute: '#ffffff', 'cute-dark': '#231c3b' }; // theme -> phone status bar colour
 // Styles from older versions: show the closest style that still exists.
 const OLD_THEMES = { calm: 'light', 'classic-light': 'light', pro: 'dark' };
 if (OLD_THEMES[settings.theme]) settings.theme = OLD_THEMES[settings.theme];
@@ -58,12 +59,20 @@ function deviceTheme() {
 }
 if (I18N[params.get('lang')]) settings.lang = params.get('lang');
 if (DEMO) projects = demoProjects();
+if (DEMO && params.get('screen') === 'one') settings.oneScreen = true; // the demo does not save the button
+
+/** The style to show: from the address (?theme=), then from the settings, then like the device. */
+function currentTheme() {
+  return [params.get('theme'), settings.theme].find(id => THEMES[id]) || deviceTheme();
+}
 
 function applyTheme() {
-  const theme = THEMES[params.get('theme')] ? params.get('theme') : (THEMES[settings.theme] ? settings.theme : deviceTheme());
-  document.documentElement.dataset.theme = theme;
+  const theme = currentTheme();
+  // "Cute dark" = all the shapes and fonts of Cute (data-theme) with other colours (data-tone)
+  document.documentElement.dataset.theme = theme === 'cute-dark' ? 'cute' : theme;
+  document.documentElement.dataset.tone = theme.endsWith('dark') ? 'dark' : 'light';
   document.querySelector('meta[name="theme-color"]').content = THEMES[theme];
-  if (theme === 'cute') loadCuteFonts();
+  if (theme.startsWith('cute')) loadCuteFonts();
 }
 
 // The Cute style uses 3 Google Fonts. They are loaded only when this style is chosen.
@@ -261,7 +270,16 @@ function byDeadline(a, b) {
 
 /* ================= Rendering ================= */
 
+/*
+ * "One screen" (beta): on a big screen the groups of the list stand side by side as columns, and the list
+ * is exactly as high as the window. Off by default; a small window always shows the normal list.
+ */
+const bigScreen = matchMedia('(min-width: 1100px) and (min-height: 600px)');
+const isOneScreen = () => bigScreen.matches && !!settings.oneScreen;
+
 function render() {
+  document.body.classList.toggle('one-screen', isOneScreen());
+  $('#oneScreenBtn').setAttribute('aria-pressed', isOneScreen());
   renderStats();
   renderClients();
   document.querySelectorAll('.tab[data-group]').forEach(t => {
@@ -419,7 +437,7 @@ function pictureCardHTML(p, byClient = false, usedCovers = {}) {
       <div class="pcard-body">
         <div class="title">${esc(p.name)}</div>
         ${second}
-        ${(dl || price || p.tasks?.length) ? `<div class="pcard-meta">${dl ? `<span class="badge ${dl.cls}">${dl.text}</span>` : ''}${subtaskBadgeHTML(p)}${price}</div>` : ''}
+        ${(dl || price || p.tasks?.length || p.share) ? `<div class="pcard-meta">${dl ? `<span class="badge ${dl.cls}">${dl.text}</span>` : ''}${subtaskBadgeHTML(p)}${sharedBadgeHTML(p)}${price}</div>` : ''}
       </div>
     </article>`;
 }
@@ -531,6 +549,7 @@ function rowActionsHTML(p) {
 
 // "By status": work you are doing now comes first, finished work last.
 const LIST_STATUS_ORDER = ['progress', 'review', 'lead', 'done'];
+const COLUMN_STATUS_ORDER = ['lead', 'progress', 'review', 'done']; // "One screen": from left to right, like the picture board
 const STATUS_COLORS = { lead: '#7c6cf0', progress: '#2f8fe8', review: '#d9820f', done: '#16a34a' };
 
 /** In a client group the row hides the client; in a status group it hides the status (the group title shows it). */
@@ -543,7 +562,7 @@ function listRowHTML(p, byClient) {
         <div>
           <div class="title">${esc(p.name)}</div>
           ${byClient || !p.client ? '' : `<div class="client">${esc(p.client)}</div>`}
-          ${(pill || dl || tasks) ? `<div class="row-meta">${pill}${dl ? `<span class="badge ${dl.cls}">${dl.text}</span>` : ''}${tasks}</div>` : ''}
+          ${(pill || dl || tasks || p.share) ? `<div class="row-meta">${pill}${dl ? `<span class="badge ${dl.cls}">${dl.text}</span>` : ''}${tasks}${sharedBadgeHTML(p)}</div>` : ''}
         </div>
         <div class="price">${Number(p.price) > 0 ? money(p.price) : '—'}${p.paid && p.status !== 'done' ? `<small class="paid-mark">✓ ${esc(t('paidLower'))}</small>` : !p.paid && prepaidOf(p) ? `<small class="prepaid-mark">${esc(t('receivedShort', { sum: money(receivedOf(p)) }))}</small>` : ''}</div>
         <div class="row-actions">${rowActionsHTML(p)}</div>
@@ -558,8 +577,68 @@ const openChecklists = new Set();
 function rowChecklistHTML(p) {
   return `
         <ul class="row-tasks">${(p.tasks || []).map((s, i) => `
-          <li class="${s.done ? 'done' : ''}"><label><input type="checkbox" data-task-index="${i}" ${s.done ? 'checked' : ''}><span>${esc(s.text)}</span></label></li>`).join('')}
+          <li class="${s.done ? 'done' : ''}"><label><input type="checkbox" data-task-index="${i}" ${s.done ? 'checked' : ''}><span>${esc(s.text)}</span></label>${taskPersonHTML(p.share, s, i)}</li>`).join('')}
         </ul>`;
+}
+
+/* ---------- shared projects (shares.js) ---------- */
+
+/** "👥 Sasha" on a shared project: the other people who see it. */
+function sharedBadgeHTML(p) {
+  if (!p.share) return '';
+  const others = (p.share.members || []).filter(m => m.id !== p.share.me).map(m => m.name);
+  return `<span class="badge shared" title="${esc(t('sharedProject'))}">👥 ${esc(others.join(', ') || t('nobodyYet'))}</span>`;
+}
+
+/** In a shared project every task has a list "who does it". A finished task also shows who ticked it. */
+function taskPersonHTML(share, s, i) {
+  if (!share) return '';
+  const people = share.members || [];
+  const author = s.done && s.by !== s.who && people.find(m => m.id === s.by);
+  return `${author ? `<small class="task-by">✓ ${esc(author.name)}</small>` : ''}
+    <select class="task-who" data-who-index="${i}" aria-label="${esc(t('whoDoes'))}" title="${esc(t('whoDoes'))}">
+      <option value="">${esc(t('anyone'))}</option>
+      ${people.map(m => `<option value="${esc(m.id)}" ${m.id === s.who ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}
+    </select>`;
+}
+
+/** Tick or untick a task. In a shared project, remember who did it. */
+function tickTask(share, s, done) {
+  const task = { ...s, done };
+  if (done && share) task.by = share.me; else delete task.by;
+  return task;
+}
+
+/**
+ * The form was open for a while, and sync may have changed the project meanwhile (another person or another device).
+ * Keep only what the user really changed in the form: opened = the project when the form was opened,
+ * data = the form now, current = the project now.
+ */
+function onlyMyChanges(opened, data, current) {
+  const same = (a, b) => JSON.stringify(a === '' ? null : a ?? null) === JSON.stringify(b === '' ? null : b ?? null);
+  const changes = {};
+  for (const [key, value] of Object.entries(data)) if (!same(value, opened[key])) changes[key] = value;
+  if (!changes.tasks) return changes;
+
+  const before = new Map((opened.tasks || []).map(s => [s.id, s]));
+  const draft = new Map(data.tasks.map(s => [s.id, s]));
+  const now = current.tasks || [];
+  const result = [];
+  for (const s of now) {
+    const mine = draft.get(s.id);
+    const old = before.get(s.id);
+    if (!mine) { if (!old) result.push(s); continue; } // not in the form: new from sync (keep), or deleted by me
+    const task = { ...s };
+    for (const k of ['text', 'done', 'who', 'by']) {
+      if (same(mine[k], old?.[k])) continue;
+      if (mine[k] === undefined) delete task[k]; else task[k] = mine[k];
+    }
+    result.push(task);
+  }
+  const have = new Set(now.map(s => s.id));
+  for (const s of data.tasks) if (!have.has(s.id) && (!before.has(s.id) || !same(s, before.get(s.id)))) result.push(s); // added by me
+  changes.tasks = result;
+  return changes;
 }
 
 /**
@@ -595,15 +674,18 @@ function renderList() {
   }
   const groups = byClient
     ? groupByClient(list).map(g => ({ ...g, id: 'client:' + g.label.toLowerCase(), color: clientColor(g.label) }))
-    : LIST_STATUS_ORDER.map(id => ({
+    : (isOneScreen() ? COLUMN_STATUS_ORDER : LIST_STATUS_ORDER).map(id => ({
         id, label: statusLabel(id), color: STATUS_COLORS[id],
         items: list.filter(p => p.status === id),
       })).filter(g => g.items.length || showEmpty);
-  $('#view').innerHTML = `<div class="list grouped">${groups.map(g => `
+  // "One screen": every column scrolls by itself; drawing the list again must not move it.
+  const scrolled = new Map([...document.querySelectorAll('#view [data-group]')].map(el => [el.dataset.group, el.scrollTop]));
+  $('#view').innerHTML = `<div class="list grouped ${byClient ? 'by-client' : ''}">${groups.map(g => `
     <details class="list-group fold" data-group="${esc(g.id)}" style="--cc: ${g.color}" ${groupOpen(g.id) ? 'open' : ''}>
       <summary>${clientHeadHTML(g)}${groupAddHTML(g, byClient)}</summary>
       ${g.items.map(p => listRowHTML(p, byClient)).join('') || `<div class="group-empty">${esc(t('groupEmpty'))}</div>`}
     </details>`).join('')}</div>`;
+  document.querySelectorAll('#view [data-group]').forEach(el => { el.scrollTop = scrolled.get(el.dataset.group) || 0; });
 }
 
 /* ================= Actions ================= */
@@ -640,6 +722,9 @@ function openProject(id = null, preset = {}) {
   updatePrepaidHint();
   form.notes.value = p.notes || '';
   draftTasks = (p.tasks || []).map(s => ({ ...s })); // a copy: Cancel throws the changes away
+  draftShare = p.share || null;
+  openedProject = JSON.parse(JSON.stringify(p));
+  if (typeof Shares !== 'undefined') Shares.renderField(id);
   editingTask = -1;
   renderSubtasks();
   $('#importHint').hidden = true;
@@ -688,7 +773,8 @@ form.addEventListener('submit', e => {
 
   const id = editingId || newId();
   if (editingId) {
-    update(editingId, data);
+    const current = projects.find(p => p.id === editingId);
+    if (current) update(editingId, onlyMyChanges(openedProject, data, current));
     toast(t('saved'));
   } else {
     projects.push({ id, createdAt: Date.now(), updatedAt: Date.now(), paidAt: data.paid ? Date.now() : null, ...data });
@@ -702,6 +788,8 @@ form.addEventListener('submit', e => {
 /* ---------- subtasks in the project form ---------- */
 // Like the picture, the list is changed here and saved with the project when the user presses Save.
 let draftTasks = []; // [{ id, text, done }]
+let draftShare = null; // who works on the project in the form (p.share), or null
+let openedProject = {}; // the project as it was when the form was opened
 let editingTask = -1; // index of the subtask whose text is being changed (✎), or -1
 
 function renderSubtasks() {
@@ -710,7 +798,7 @@ function renderSubtasks() {
       <input class="subtask-edit-input" value="${esc(s.text)}" maxlength="200" aria-label="${esc(t('editSubtask'))}">
     </li>` : `
     <li class="subtask ${s.done ? 'done' : ''}" data-i="${i}">
-      <label><input type="checkbox" ${s.done ? 'checked' : ''}><span>${esc(s.text)}</span></label>
+      <label><input type="checkbox" ${s.done ? 'checked' : ''}><span>${esc(s.text)}</span></label>${taskPersonHTML(draftShare, s, i)}
       <button type="button" class="subtask-edit" title="${esc(t('editSubtask'))}" aria-label="${esc(t('editSubtask'))}">✎</button>
       <button type="button" class="subtask-del" title="${esc(t('removeSubtask'))}" aria-label="${esc(t('removeSubtask'))}">×</button>
     </li>`).join('');
@@ -756,8 +844,14 @@ $('#subtaskInput').addEventListener('keydown', e => {
 });
 $('#subtaskList').addEventListener('change', e => {
   const li = e.target.closest('.subtask');
-  if (!li || e.target.type !== 'checkbox') return; // the ✎ text field sends "change" too
-  draftTasks[li.dataset.i].done = e.target.checked;
+  if (!li) return;
+  const i = Number(li.dataset.i);
+  if (e.target.matches('.task-who')) {
+    if (e.target.value) draftTasks[i].who = e.target.value; else delete draftTasks[i].who;
+    return;
+  }
+  if (e.target.type !== 'checkbox') return; // the ✎ text field sends "change" too
+  draftTasks[i] = tickTask(draftShare, draftTasks[i], e.target.checked);
   renderSubtasks();
 });
 $('#subtaskList').addEventListener('click', e => {
@@ -881,7 +975,8 @@ $('#cancelBtn').addEventListener('click', () => dialog.close());
 
 $('#deleteBtn').addEventListener('click', () => {
   const p = projects.find(x => x.id === editingId);
-  if (!p || !confirm(t('confirmDelete', { name: p.name }))) return;
+  const question = !p?.share ? 'confirmDelete' : p.share.owner ? 'confirmDeleteShared' : 'confirmDeleteJoined';
+  if (!p || !confirm(t(question, { name: p.name }))) return;
   projects = projects.filter(x => x.id !== editingId);
   Pictures.remove(editingId);
   if (!DEMO) {
@@ -941,13 +1036,21 @@ view.addEventListener('click', e => {
 
 // Ticking a subtask in the list saves it at once.
 view.addEventListener('change', e => {
+  const who = e.target.closest('[data-who-index]'); // "who does it" in a shared project
+  if (who) {
+    const id = who.closest('[data-id]').dataset.id;
+    const index = Number(who.dataset.whoIndex);
+    const p = projects.find(x => x.id === id);
+    if (p?.tasks) update(id, { tasks: p.tasks.map((s, i) => (i === index ? { ...s, who: who.value || undefined } : s)) });
+    return;
+  }
   const box = e.target.closest('[data-task-index]');
   if (!box) return;
   const id = box.closest('[data-id]').dataset.id;
   const p = projects.find(x => x.id === id);
   if (!p?.tasks) return;
   const index = Number(box.dataset.taskIndex);
-  const tasks = p.tasks.map((s, i) => (i === index ? { ...s, done: box.checked } : s));
+  const tasks = p.tasks.map((s, i) => (i === index ? tickTask(p.share, s, box.checked) : s));
   update(id, { tasks }); // saves and draws the list again
   view.querySelector(`.list-row[data-id="${CSS.escape(id)}"] [data-task-index="${index}"]`)?.focus(); // keyboard users stay in place
   if (box.checked && tasks.every(s => s.done)) toast(t('allSubtasksDone', { name: p.name }));
@@ -1116,6 +1219,14 @@ document.querySelectorAll('.tab[data-group]').forEach(tab => tab.addEventListene
   saveSettings();
   render();
 }));
+$('#oneScreenBtn').addEventListener('click', () => {
+  if (!bigScreen.matches) return toast(t('oneScreenSmall')); // the window is too small for columns
+  settings.oneScreen = !settings.oneScreen;
+  saveSettings();
+  render();
+  scrollTo(0, 0);
+});
+bigScreen.addEventListener('change', render);
 ['#search', '#filterStatus', '#filterPay'].forEach(sel => $(sel).addEventListener('input', render));
 $('#addBtn').addEventListener('click', () => openProject());
 
@@ -1141,7 +1252,7 @@ $('#menuBtn').addEventListener('click', e => {
   btn.classList.add('spin');
   menuForm.currency.value = settings.currency;
   menuForm.lang.value = LANG;
-  menuForm.theme.value = document.documentElement.dataset.theme;
+  menuForm.theme.value = currentTheme();
   menuDialog.showModal();
 });
 
@@ -1182,7 +1293,7 @@ function applyLanguage() {
   menuForm.currency.innerHTML = codes.map(code => `<option value="${code}">${esc(currencyLabel(code))}</option>`).join('');
   menuForm.currency.value = settings.currency;
   menuForm.theme.innerHTML = Object.keys(THEMES).map(id => `<option value="${id}">${t('theme.' + id)}</option>`).join('');
-  menuForm.theme.value = document.documentElement.dataset.theme || deviceTheme();
+  menuForm.theme.value = currentTheme();
   renderDemoNote();
   render();
   updateNotifyButton();

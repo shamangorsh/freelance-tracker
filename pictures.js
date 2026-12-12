@@ -11,6 +11,7 @@
  *  - The project gets a note  pic: { at: <time of change>, has: true | false }.
  *    Projects sync already, so other devices see the note and download (or remove) the picture.
  *  - The newest change wins, like for projects.
+ *  - A shared project (shares.js) keeps its picture in  pictures/shared/<share id>/  so all its people can see it.
  *
  * Pictures.ready            Promise: resolves when saved pictures are loaded
  * Pictures.url(id)          address for <img src>, or '' if the project has no picture
@@ -28,9 +29,10 @@ const Pictures = (() => {
   const blobs = new Map(); // id -> Blob
   const memoryOnly = new URLSearchParams(location.search).has('demo'); // demo mode saves nothing
   let db = null;
+  let missing = 0; // pictures that another device has noted but not uploaded yet
 
   // What the cloud needs to know:
-  //   mine: { id: { at, up } }  pictures in this browser: time of the change, already uploaded?
+  //   mine: { id: { at, up, in } }  pictures in this browser: time of the change, already uploaded? to which folder?
   //   gone: { id: at }          removed here: the cloud copy is deleted at the next sync
   const state = loadState();
 
@@ -137,9 +139,9 @@ const Pictures = (() => {
   }
 
   /** Save a picture in this browser. up = it is already in the cloud (it was downloaded). */
-  async function keep(id, blob, at, up) {
+  async function keep(id, blob, at, up, folder) {
     remember(id, blob);
-    state.mine[id] = { at, up };
+    state.mine[id] = { at, up, in: folder };
     delete state.gone[id];
     saveState();
     await tx('readwrite', s => s.put(blob, id));
@@ -207,13 +209,18 @@ const Pictures = (() => {
   async function syncWithCloud(bucket, userId) {
     if (memoryOnly || !db) return false;
     await ready;
-    const folder = id => `${userId}/${id}`;
+    const ownFolder = id => `${userId}/${id}`;
+    const folder = id => {
+      const share = projects.find(p => p.id === id)?.share;
+      return share?.me === userId ? `shared/${share.id}` : ownFolder(id);
+    };
+    missing = 0;
     const ok = ({ error }) => { if (error) throw error; };
     /** Files of one project's folder: [{ path, at }]. */
-    const filesOf = async id => {
-      const { data, error } = await bucket.list(folder(id));
+    const filesOf = async (id, dir = folder(id)) => {
+      const { data, error } = await bucket.list(dir);
       if (error) throw error;
-      return (data || []).map(f => ({ path: `${folder(id)}/${f.name}`, at: Number(f.name) })).filter(f => f.at > 0);
+      return (data || []).map(f => ({ path: `${dir}/${f.name}`, at: Number(f.name) })).filter(f => f.at > 0);
     };
     let notesChanged = false;
     let picturesChanged = false;
@@ -240,8 +247,9 @@ const Pictures = (() => {
         if (error) {
           // the other device may not have uploaded it yet: try again at the next sync
           console.warn(`Picture of "${p.name}" is not in the cloud yet:`, error.message || error);
+          missing++;
         } else if (state.mine[p.id] === mine) { // the user did not change the picture meanwhile
-          await keep(p.id, blob, cloud.at, true);
+          await keep(p.id, blob, cloud.at, true, folder(p.id));
           picturesChanged = true;
         }
       } else if (cloud && !cloud.has && mine && cloud.at >= mine.at) {
@@ -250,13 +258,17 @@ const Pictures = (() => {
       }
 
       // 3. Upload my picture if the cloud does not have it yet, then delete older copies.
+      // When a project becomes shared (or stops being shared), its folder changes: the picture moves there.
       const now = state.mine[p.id];
-      if (now && !now.up && blobs.has(p.id)) {
+      const dir = folder(p.id);
+      const moved = !!now && (now.in || ownFolder(p.id)) !== dir;
+      if (now && (!now.up || moved) && blobs.has(p.id)) {
         const blob = blobs.get(p.id);
-        ok(await bucket.upload(`${folder(p.id)}/${now.at}`, blob, { contentType: blob.type || 'image/webp', upsert: true }));
-        const old = (await filesOf(p.id)).filter(f => f.at < now.at).map(f => f.path);
+        ok(await bucket.upload(`${dir}/${now.at}`, blob, { contentType: blob.type || 'image/webp', upsert: true }));
+        const old = (await filesOf(p.id, dir)).filter(f => f.at < now.at).map(f => f.path);
+        if (dir !== ownFolder(p.id)) old.push(...(await filesOf(p.id, ownFolder(p.id))).map(f => f.path));
         if (old.length) ok(await bucket.remove(old));
-        if (state.mine[p.id]?.at === now.at) state.mine[p.id].up = true;
+        if (state.mine[p.id]?.at === now.at) Object.assign(state.mine[p.id], { up: true, in: dir });
         saveState();
       }
     }
@@ -276,5 +288,6 @@ const Pictures = (() => {
     url: id => urls.get(id) || '',
     has: id => urls.has(id),
     set, remove, exportAll, importAll, setDemo, syncWithCloud,
+    waiting: () => missing > 0,
   };
 })();
