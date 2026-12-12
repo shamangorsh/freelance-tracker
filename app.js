@@ -49,7 +49,7 @@ let editingId = null;
 //   ?screen=one  (demo only) start with the "One screen" view
 const params = new URLSearchParams(location.search);
 const DEMO = params.has('demo');
-const THEMES = { light: '#ffffff', dark: '#1e2029', cute: '#ffffff', 'cute-dark': '#231c3b' }; // theme -> phone status bar colour
+const THEMES = { light: '#ffffff', dark: '#1e2029', cute: '#ffffff', 'cute-dark': '#231c3b', graphite: '#1b1b1a' }; // theme -> phone status bar colour
 // Styles from older versions: show the closest style that still exists.
 const OLD_THEMES = { calm: 'light', 'classic-light': 'light', pro: 'dark' };
 if (OLD_THEMES[settings.theme]) settings.theme = OLD_THEMES[settings.theme];
@@ -70,7 +70,7 @@ function applyTheme() {
   const theme = currentTheme();
   // "Cute dark" = all the shapes and fonts of Cute (data-theme) with other colours (data-tone)
   document.documentElement.dataset.theme = theme === 'cute-dark' ? 'cute' : theme;
-  document.documentElement.dataset.tone = theme.endsWith('dark') ? 'dark' : 'light';
+  document.documentElement.dataset.tone = /dark|graphite/.test(theme) ? 'dark' : 'light';
   document.querySelector('meta[name="theme-color"]').content = THEMES[theme];
   if (theme.startsWith('cute')) loadCuteFonts();
 }
@@ -243,11 +243,22 @@ function toast(message) {
 
 /* ================= Filtering ================= */
 
+// A click on a number at the top shows only the projects behind it.
+const STAT_FILTERS = {
+  active: p => p.status !== 'done',
+  overdue: p => isOverdue(p),
+  waiting: p => dueOf(p) > 0,
+  earned: p => { const now = new Date(); return earnedIn(p, now.getFullYear(), now.getMonth()) > 0; },
+};
+let statFilter = null; // a key of STAT_FILTERS, or null = all projects; not saved
+
 function filtered() {
   const q = $('#search').value.trim().toLowerCase();
-  const status = $('#filterStatus').value;
-  const pay = $('#filterPay').value;
+  // the "One screen" board has no filters, only the search
+  const status = isOneScreen() ? '' : $('#filterStatus').value;
+  const pay = isOneScreen() ? '' : $('#filterPay').value;
   return projects.filter(p => {
+    if (statFilter && !STAT_FILTERS[statFilter](p)) return false;
     const subtasks = (p.tasks || []).map(s => s.text).join(' ');
     if (q && !`${p.name} ${p.client} ${p.notes || ''} ${subtasks}`.toLowerCase().includes(q)) return false;
     if (status && p.status !== status) return false;
@@ -270,14 +281,8 @@ function byDeadline(a, b) {
 
 /* ================= Rendering ================= */
 
-/*
- * "One screen" (beta): on a big screen the groups of the list stand side by side as columns, and the list
- * is exactly as high as the window. Off by default; a small window always shows the normal list.
- */
-const bigScreen = matchMedia('(min-width: 1100px) and (min-height: 600px)');
-const isOneScreen = () => bigScreen.matches && !!settings.oneScreen;
-
 function render() {
+  if (statFilter && !projects.some(STAT_FILTERS[statFilter])) statFilter = null; // nothing left there (e.g. the last late project is finished): show everything again
   document.body.classList.toggle('one-screen', isOneScreen());
   $('#oneScreenBtn').setAttribute('aria-pressed', isOneScreen());
   renderStats();
@@ -287,6 +292,7 @@ function render() {
     t.classList.toggle('active', on);
     t.setAttribute('aria-pressed', on);
   });
+  if (isOneScreen()) return renderBoard(); // board.js
   renderList();
   renderPictureBoard();
 }
@@ -500,11 +506,19 @@ function renderStats() {
   const toBill = dueSum(projects.filter(p => p.status === 'done'));
   const earned = projects.reduce((s, p) => s + earnedIn(p, now.getFullYear(), now.getMonth()), 0);
 
-  $('#stats').innerHTML = `
-    <div class="stat"><div class="label">${t('activeProjects')}</div><div class="value">${active.length}</div></div>
-    <div class="stat ${overdue.length ? 'alert' : ''}"><div class="label">${t('overdue')}</div><div class="value">${overdue.length}</div></div>
-    <div class="stat"><div class="label">${t('waitingPayment')}</div><div class="value">${money(waiting)}</div>${toBill && toBill !== waiting ? `<div class="stat-sub">${esc(t('finishedWork'))} ${money(toBill)}</div>` : ''}</div>
-    <div class="stat"><div class="label">${t('earnedMonth')}</div><div class="value">${money(earned)}</div></div>`;
+  const box = (key, label, count, value, { cls = '', sub = '' } = {}) => {
+    const on = statFilter === key;
+    const inside = `<span class="label">${esc(t(label))}</span><span class="value">${value}${on ? ' <small>✕</small>' : ''}</span>${sub ? `<span class="stat-sub">${esc(sub)}</span>` : ''}`;
+    return count
+      ? `<button type="button" class="stat ${cls}" data-stat="${key}" aria-pressed="${on}" title="${esc(t(on ? 'showAll' : 'showStat.' + key))}">${inside}</button>`
+      : `<div class="stat">${inside}</div>`; // nothing to show
+  };
+  const count = key => projects.filter(STAT_FILTERS[key]).length;
+  $('#stats').innerHTML =
+    box('active', 'activeProjects', active.length, active.length)
+    + box('overdue', 'overdue', overdue.length, overdue.length, { cls: 'alert' })
+    + box('waiting', 'waitingPayment', count('waiting'), money(waiting), { sub: toBill && toBill !== waiting ? `${t('finishedWork')} ${money(toBill)}` : '' })
+    + box('earned', 'earnedMonth', count('earned'), money(earned));
 }
 
 function renderClients() {
@@ -549,7 +563,6 @@ function rowActionsHTML(p) {
 
 // "By status": work you are doing now comes first, finished work last.
 const LIST_STATUS_ORDER = ['progress', 'review', 'lead', 'done'];
-const COLUMN_STATUS_ORDER = ['lead', 'progress', 'review', 'done']; // "One screen": from left to right, like the picture board
 const STATUS_COLORS = { lead: '#7c6cf0', progress: '#2f8fe8', review: '#d9820f', done: '#16a34a' };
 
 /** In a client group the row hides the client; in a status group it hides the status (the group title shows it). */
@@ -648,13 +661,13 @@ function onlyMyChanges(opened, data, current) {
  * filter shows only that group.
  */
 function groupOpen(id) {
-  if ($('#search').value.trim() !== '' || $('#filterStatus').value === id) return true;
+  if (statFilter || $('#search').value.trim() !== '' || $('#filterStatus').value === id) return true;
   const saved = settings.openGroups?.[id];
   if (typeof saved === 'boolean') return saved;
   return id === 'done' ? !!settings.doneOpen : true; // doneOpen: saved by the previous version
 }
 
-const filtersOn = () => !!($('#search').value.trim() || $('#filterStatus').value || $('#filterPay').value);
+const filtersOn = () => !!(statFilter || $('#search').value.trim() || $('#filterStatus').value || $('#filterPay').value);
 
 /** "+" in a group title: a new project that already has this group's status (or client). */
 function groupAddHTML(g, byClient) {
@@ -674,18 +687,15 @@ function renderList() {
   }
   const groups = byClient
     ? groupByClient(list).map(g => ({ ...g, id: 'client:' + g.label.toLowerCase(), color: clientColor(g.label) }))
-    : (isOneScreen() ? COLUMN_STATUS_ORDER : LIST_STATUS_ORDER).map(id => ({
+    : LIST_STATUS_ORDER.map(id => ({
         id, label: statusLabel(id), color: STATUS_COLORS[id],
         items: list.filter(p => p.status === id),
       })).filter(g => g.items.length || showEmpty);
-  // "One screen": every column scrolls by itself; drawing the list again must not move it.
-  const scrolled = new Map([...document.querySelectorAll('#view [data-group]')].map(el => [el.dataset.group, el.scrollTop]));
-  $('#view').innerHTML = `<div class="list grouped ${byClient ? 'by-client' : ''}">${groups.map(g => `
+  $('#view').innerHTML = `<div class="list grouped">${groups.map(g => `
     <details class="list-group fold" data-group="${esc(g.id)}" style="--cc: ${g.color}" ${groupOpen(g.id) ? 'open' : ''}>
       <summary>${clientHeadHTML(g)}${groupAddHTML(g, byClient)}</summary>
       ${g.items.map(p => listRowHTML(p, byClient)).join('') || `<div class="group-empty">${esc(t('groupEmpty'))}</div>`}
     </details>`).join('')}</div>`;
-  document.querySelectorAll('#view [data-group]').forEach(el => { el.scrollTop = scrolled.get(el.dataset.group) || 0; });
 }
 
 /* ================= Actions ================= */
@@ -777,6 +787,7 @@ form.addEventListener('submit', e => {
     if (current) update(editingId, onlyMyChanges(openedProject, data, current));
     toast(t('saved'));
   } else {
+    statFilter = null; // a new project must be visible
     projects.push({ id, createdAt: Date.now(), updatedAt: Date.now(), paidAt: data.paid ? Date.now() : null, ...data });
     saveProjects();
     toast(t('projectAdded'));
@@ -995,7 +1006,7 @@ const view = $('#view');
 
 view.addEventListener('click', e => {
   // "+" in a group title: new project in this group (preventDefault: the click must not fold the group)
-  const add = e.target.closest('.group-add');
+  const add = e.target.closest('.group-add, [data-add-status]');
   if (add) {
     e.preventDefault();
     const preset = add.dataset.addStatus ? { status: add.dataset.addStatus } : { client: add.dataset.addClient };
@@ -1010,6 +1021,11 @@ view.addEventListener('click', e => {
     saveSettings();
     return;
   }
+  // "One screen" board: picture size, fold a column
+  const size = e.target.closest('[data-size-to]');
+  if (size) return setBoard({ size: Number(size.dataset.sizeTo) });
+  const fold = e.target.closest('[data-fold]');
+  if (fold) return setBoard({ [fold.dataset.fold]: !boardState()[fold.dataset.fold] });
   const holder = e.target.closest('[data-id]');
   if (!holder) return;
   if (e.target.closest('.row-tasks')) return; // ticking a subtask is handled in "change" below; it does not open the project
@@ -1018,14 +1034,10 @@ view.addEventListener('click', e => {
   const action = actionEl?.dataset.action;
   if (action === 'tasks') {
     if (openChecklists.has(id)) openChecklists.delete(id); else openChecklists.add(id);
-    return renderList();
+    return isOneScreen() ? renderBoard() : renderList();
   }
   if (action === 'move') {
-    const p = projects.find(x => x.id === id);
-    const to = actionEl.dataset.to;
-    if (!p || !isStatus(to)) return;
-    update(id, { status: to });
-    return toast(t('movedTo', { name: p.name, status: statusLabel(to) }));
+    return moveProject(id, actionEl.dataset.to); // board.js
   }
   if (action === 'togglePaid') {
     const p = projects.find(x => x.id === id);
@@ -1052,7 +1064,7 @@ view.addEventListener('change', e => {
   const index = Number(box.dataset.taskIndex);
   const tasks = p.tasks.map((s, i) => (i === index ? tickTask(p.share, s, box.checked) : s));
   update(id, { tasks }); // saves and draws the list again
-  view.querySelector(`.list-row[data-id="${CSS.escape(id)}"] [data-task-index="${index}"]`)?.focus(); // keyboard users stay in place
+  view.querySelector(`[data-id="${CSS.escape(id)}"] [data-task-index="${index}"]`)?.focus(); // keyboard users stay in place
   if (box.checked && tasks.every(s => s.done)) toast(t('allSubtasksDone', { name: p.name }));
 });
 
@@ -1219,14 +1231,21 @@ document.querySelectorAll('.tab[data-group]').forEach(tab => tab.addEventListene
   saveSettings();
   render();
 }));
+// A click on a number shows only its projects; one more click on it shows everything again.
+$('#stats').addEventListener('click', e => {
+  const key = e.target.closest('[data-stat]')?.dataset.stat;
+  if (!key) return;
+  statFilter = statFilter === key ? null : key;
+  if (statFilter) ['#search', '#filterStatus', '#filterPay'].forEach(sel => { $(sel).value = ''; }); // so you see all of them
+  render();
+  $(`#stats [data-stat="${key}"]`)?.focus({ preventScroll: true }); // the button was drawn again
+});
 $('#oneScreenBtn').addEventListener('click', () => {
-  if (!bigScreen.matches) return toast(t('oneScreenSmall')); // the window is too small for columns
   settings.oneScreen = !settings.oneScreen;
   saveSettings();
   render();
   scrollTo(0, 0);
 });
-bigScreen.addEventListener('change', render);
 ['#search', '#filterStatus', '#filterPay'].forEach(sel => $(sel).addEventListener('input', render));
 $('#addBtn').addEventListener('click', () => openProject());
 
