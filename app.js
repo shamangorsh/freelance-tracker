@@ -49,9 +49,9 @@ let editingId = null;
 //   ?screen=one  (demo only) start with the "One screen" view
 const params = new URLSearchParams(location.search);
 const DEMO = params.has('demo');
-const THEMES = { light: '#ffffff', dark: '#1e2029', cute: '#ffffff', 'cute-dark': '#231c3b', graphite: '#1b1b1a' }; // theme -> phone status bar colour
+const THEMES = { light: '#ffffff', dark: '#1e2029', cute: '#ffffff', 'cute-dark': '#231c3b' }; // theme -> phone status bar colour
 // Styles from older versions: show the closest style that still exists.
-const OLD_THEMES = { calm: 'light', 'classic-light': 'light', pro: 'dark' };
+const OLD_THEMES = { calm: 'light', 'classic-light': 'light', pro: 'dark', graphite: 'dark' };
 if (OLD_THEMES[settings.theme]) settings.theme = OLD_THEMES[settings.theme];
 /** Until the user picks a style, follow the device: Black in dark mode, Light otherwise. */
 function deviceTheme() {
@@ -70,7 +70,7 @@ function applyTheme() {
   const theme = currentTheme();
   // "Cute dark" = all the shapes and fonts of Cute (data-theme) with other colours (data-tone)
   document.documentElement.dataset.theme = theme === 'cute-dark' ? 'cute' : theme;
-  document.documentElement.dataset.tone = /dark|graphite/.test(theme) ? 'dark' : 'light';
+  document.documentElement.dataset.tone = /dark/.test(theme) ? 'dark' : 'light';
   document.querySelector('meta[name="theme-color"]').content = THEMES[theme];
   if (theme.startsWith('cute')) loadCuteFonts();
 }
@@ -1241,7 +1241,7 @@ $('#stats').addEventListener('click', e => {
   $(`#stats [data-stat="${key}"]`)?.focus({ preventScroll: true }); // the button was drawn again
 });
 $('#oneScreenBtn').addEventListener('click', () => {
-  settings.oneScreen = !settings.oneScreen;
+  settings.oneScreen = !isOneScreen();
   saveSettings();
   render();
   scrollTo(0, 0);

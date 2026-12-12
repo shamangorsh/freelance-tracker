@@ -3,14 +3,17 @@
 /*
  * "One screen" board (beta): requests on the left, current work with pictures in the middle,
  * finished work on the right. It replaces the list and the picture board while the button
- * "One screen" is on (settings.oneScreen). Clicks on buttons and cards are handled in app.js
+ * "One screen" is on (settings.oneScreen; on by default in a computer window). Clicks on buttons and cards are handled in app.js
  * ("View events"); this file draws the board and handles dragging and keys.
  * It is loaded before app.js and uses its helpers (projects, settings, t, esc, money…) only later, when it runs.
  */
 
-const isOneScreen = () => !!settings.oneScreen;
+// Until the user presses the button: the board in a computer window, the list on a phone or in a small window.
+const bigWindow = matchMedia('(min-width: 1000px) and (min-height: 500px)');
+const isOneScreen = () => settings.oneScreen ?? bigWindow.matches;
+bigWindow.addEventListener('change', () => { if (settings.oneScreen === undefined) render(); });
 
-/** What is folded and how big the pictures are, e.g. { lead: true, size: 3 }. No size: chosen by fitPictures(). */
+/** What is folded and how big the pictures are, e.g. { lead: true, size: 3 }. No size: S. */
 const boardState = () => settings.board || {};
 function setBoard(changes) {
   settings.board = { ...settings.board, ...changes };
@@ -94,24 +97,27 @@ const BOARD_ICONS = {
 };
 const PICTURE_SIZES = ['XS', 'S', 'M', 'L', 'XL'];
 
-/** Until the user picks a picture size: M, or S when M would not fit on the screen without scrolling. */
-function fitPictures() {
+let manyCards = false; // S: two wide cards in a row do not fit on the screen, so use more columns
+
+/** Show the picture size: the one the user picked, or S (a wide card with the picture on the left). */
+function showPictureSize() {
   const board = document.querySelector('.board');
   if (!board) return;
-  const work = board.querySelector('[data-scroll="work"]');
-  let size = boardState().size;
-  if (size) board.dataset.size = size;
-  else for (size of [3, 2]) {
-    board.dataset.size = size;
-    if (work.scrollHeight <= work.clientHeight) break;
+  const size = boardState().size || 2;
+  board.dataset.size = size;
+  if (!board.querySelector('.bcard-tasks[aria-expanded="true"]')) { // an open task list must not move the cards
+    board.classList.remove('many');
+    const work = board.querySelector('[data-scroll="work"]');
+    manyCards = work.scrollHeight > work.clientHeight;
   }
+  board.classList.toggle('many', manyCards);
   board.querySelectorAll('[data-size-to]').forEach(b => {
     const on = Number(b.dataset.sizeTo) === size;
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', on);
   });
 }
-addEventListener('resize', fitPictures);
+addEventListener('resize', showPictureSize);
 
 function renderBoard() {
   const searching = !!statFilter || $('#search').value.trim() !== '';
@@ -179,7 +185,7 @@ function renderBoard() {
       })}
     </div>
     <p class="board-hint">${esc(t('bHint'))} · <kbd>1</kbd>–<kbd>5</kbd> ${esc(t('bPicSize').toLowerCase())} · <kbd>[</kbd> ${esc(t('bLeads').toLowerCase())} · <kbd>]</kbd> ${esc(statusLabel('done').toLowerCase())}</p>`;
-  fitPictures();
+  showPictureSize();
   box.querySelectorAll('[data-scroll]').forEach(el => { el.scrollTop = scrolled.get(el.dataset.scroll) || 0; });
 }
 
