@@ -35,6 +35,7 @@ const I18N = {
     activeProjects: 'Active projects',
     overdue: 'Overdue',
     waitingPayment: 'Waiting for payment',
+    finishedWork: 'for finished work:',
     earnedMonth: 'Earned this month',
 
     // deadlines
@@ -206,6 +207,7 @@ const I18N = {
     activeProjects: 'Активные проекты',
     overdue: 'Просрочено',
     waitingPayment: 'Ждут оплаты',
+    finishedWork: 'за готовые:',
     earnedMonth: 'Заработано за месяц',
 
     daysOverdue: { one: 'Просрочено на {n} день', few: 'Просрочено на {n} дня', many: 'Просрочено на {n} дней', other: 'Просрочено на {n} дня' },

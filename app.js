@@ -440,7 +440,9 @@ function renderStats() {
   const now = new Date();
   const active = projects.filter(p => p.status !== 'done');
   const overdue = projects.filter(isOverdue);
-  const waiting = projects.filter(p => p.status === 'done' && !p.paid);
+  // All money not received yet, whatever the status; the finished part is shown below it.
+  const waiting = projects.filter(p => !p.paid);
+  const toBill = waiting.filter(p => p.status === 'done');
   const earned = projects.filter(p => {
     if (!p.paid || !p.paidAt) return false;
     const d = new Date(p.paidAt);
@@ -451,7 +453,7 @@ function renderStats() {
   $('#stats').innerHTML = `
     <div class="stat"><div class="label">${t('activeProjects')}</div><div class="value">${active.length}</div></div>
     <div class="stat ${overdue.length ? 'alert' : ''}"><div class="label">${t('overdue')}</div><div class="value">${overdue.length}</div></div>
-    <div class="stat"><div class="label">${t('waitingPayment')}</div><div class="value">${money(sum(waiting))}</div></div>
+    <div class="stat"><div class="label">${t('waitingPayment')}</div><div class="value">${money(sum(waiting))}</div>${sum(toBill) && sum(toBill) !== sum(waiting) ? `<div class="stat-sub">${esc(t('finishedWork'))} ${money(sum(toBill))}</div>` : ''}</div>
     <div class="stat"><div class="label">${t('earnedMonth')}</div><div class="value">${money(sum(earned))}</div></div>`;
 }
 
