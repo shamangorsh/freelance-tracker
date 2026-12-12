@@ -8,6 +8,7 @@
  *  2. For every project, keep the version with the newest `updatedAt`.
  *     Deleted projects are remembered as "tombstones" so a delete also reaches other devices.
  *  3. Upload the local projects that are newer than the cloud copy.
+ *  4. Sync the project pictures (pictures.js explains how).
  * The app keeps working offline; sync runs again when the device is back online.
  */
 const Sync = (() => {
@@ -109,6 +110,13 @@ const Sync = (() => {
       if (upload.length) {
         const { error: upError } = await client.from('projects').upsert(upload, { onConflict: 'user_id,id' });
         if (upError) throw upError;
+      }
+
+      // --- pictures (see pictures.js): upload new ones, download the other devices' ones ---
+      if (await Pictures.syncWithCloud(client.storage.from('pictures'), user.id)) {
+        localStorage.setItem(KEYS.projects, JSON.stringify(projects));
+        render();
+        runAgain = true; // send the new picture notes to the cloud right away
       }
 
       lastSync = Date.now();

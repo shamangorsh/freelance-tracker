@@ -6,20 +6,45 @@
  * They are not put into localStorage: pictures are big and localStorage is small (about 5 MB).
  * In demo mode pictures live only in memory.
  *
+ * Sync between devices (when the user is signed in, see sync.js):
+ *  - The picture file goes to Supabase Storage: pictures/<user id>/<project id>/<time of change>
+ *  - The project gets a note  pic: { at: <time of change>, has: true | false }.
+ *    Projects sync already, so other devices see the note and download (or remove) the picture.
+ *  - The newest change wins, like for projects.
+ *
  * Pictures.ready            Promise: resolves when saved pictures are loaded
  * Pictures.url(id)          address for <img src>, or '' if the project has no picture
- * Pictures.set(id, file)    make smaller and save (returns a Promise)
- * Pictures.remove(id)
+ * Pictures.set(id, file)    make smaller and save; returns the time of the change
+ * Pictures.remove(id)       returns the time of the change
  * Pictures.exportAll()      { id: "data:image/…" } for the backup file
  * Pictures.importAll(map)   restore from a backup file
+ * Pictures.syncWithCloud(bucket, userId)   sync.js calls it after the projects are synced
  */
 const Pictures = (() => {
   const MAX_SIDE = 800;
   const MAX_INPUT = 40 * 1024 * 1024;
+  const STATE_KEY = 'ft.pictureSync.v1';
   const urls = new Map(); // id -> blob: URL
   const blobs = new Map(); // id -> Blob
   const memoryOnly = new URLSearchParams(location.search).has('demo'); // demo mode saves nothing
   let db = null;
+
+  // What the cloud needs to know:
+  //   mine: { id: { at, up } }  pictures in this browser: time of the change, already uploaded?
+  //   gone: { id: at }          removed here: the cloud copy is deleted at the next sync
+  const state = loadState();
+
+  function loadState() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STATE_KEY)) || {};
+      return { mine: s.mine || {}, gone: s.gone || {} };
+    } catch {
+      return { mine: {}, gone: {} };
+    }
+  }
+  function saveState() {
+    if (!memoryOnly) localStorage.setItem(STATE_KEY, JSON.stringify(state));
+  }
 
   function openDb() {
     return new Promise((resolve, reject) => {
@@ -70,7 +95,12 @@ const Pictures = (() => {
     } catch (err) {
       console.warn('Pictures storage is not available:', err);
       db = null;
+      return;
     }
+    // Pictures saved before sync had pictures: upload them. Notes about lost pictures: forget them.
+    for (const id of blobs.keys()) state.mine[id] ||= { at: Date.now(), up: false };
+    for (const id of Object.keys(state.mine)) if (!blobs.has(id)) delete state.mine[id];
+    saveState();
   }
 
   /** Make the picture smaller: max 800 px on the long side, WebP or JPEG. */
@@ -93,6 +123,36 @@ const Pictures = (() => {
     return (await toBlob('image/jpeg')) || webp;
   }
 
+  /**
+   * Browsers may delete a site's saved data when the disk is nearly full.
+   * Once the user saves a picture, ask the browser to keep this site's data (it may say no; that is fine).
+   */
+  let askedToKeep = false;
+  function askToKeep() {
+    if (askedToKeep || !db || !navigator.storage?.persist) return;
+    askedToKeep = true;
+    navigator.storage.persisted()
+      .then(kept => kept || navigator.storage.persist())
+      .catch(() => {});
+  }
+
+  /** Save a picture in this browser. up = it is already in the cloud (it was downloaded). */
+  async function keep(id, blob, at, up) {
+    remember(id, blob);
+    state.mine[id] = { at, up };
+    delete state.gone[id];
+    saveState();
+    await tx('readwrite', s => s.put(blob, id));
+  }
+
+  /** Remove a picture from this browser only (the cloud is not changed). */
+  async function dropLocal(id) {
+    forget(id);
+    delete state.mine[id];
+    saveState();
+    await tx('readwrite', s => s.delete(id));
+  }
+
   async function set(id, file) {
     if (!file || !/^image\//.test(file.type) && !/\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i.test(file.name || '')) {
       throw new Error('not a picture');
@@ -100,14 +160,17 @@ const Pictures = (() => {
     if (file.size > MAX_INPUT) throw new Error('too big');
     const blob = await shrink(file);
     if (!blob) throw new Error('cannot read');
-    remember(id, blob);
-    await tx('readwrite', s => s.put(blob, id));
+    const at = Date.now();
+    await keep(id, blob, at, false);
+    askToKeep();
+    return at;
   }
 
   async function remove(id) {
-    if (!urls.has(id)) return;
-    forget(id);
-    await tx('readwrite', s => s.delete(id));
+    const at = Date.now();
+    state.gone[id] = at; // the cloud may have a copy even if this browser has none
+    await dropLocal(id);
+    return at;
   }
 
   const toDataUrl = blob => new Promise((resolve, reject) => {
@@ -127,18 +190,91 @@ const Pictures = (() => {
     for (const [id, dataUrl] of Object.entries(map || {})) {
       if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) continue;
       const blob = await (await fetch(dataUrl)).blob();
-      remember(id, blob);
-      await tx('readwrite', s => s.put(blob, id));
+      await keep(id, blob, Date.now(), false);
     }
+    askToKeep();
   }
 
   /** Put a ready picture (for example a demo picture) in memory only. */
   function setDemo(id, blob) { remember(id, blob); }
 
+  /**
+   * Bring this browser and the cloud together. Uses the global `projects` list (app.js).
+   * bucket = supabase.storage.from('pictures'), userId = the signed-in user's id.
+   * Returns true if a project's "pic" note changed: then the projects must be saved and synced again.
+   * Throws when the cloud refuses (for example, the setup script was not run).
+   */
+  async function syncWithCloud(bucket, userId) {
+    if (memoryOnly || !db) return false;
+    await ready;
+    const folder = id => `${userId}/${id}`;
+    const ok = ({ error }) => { if (error) throw error; };
+    /** Files of one project's folder: [{ path, at }]. */
+    const filesOf = async id => {
+      const { data, error } = await bucket.list(folder(id));
+      if (error) throw error;
+      return (data || []).map(f => ({ path: `${folder(id)}/${f.name}`, at: Number(f.name) })).filter(f => f.at > 0);
+    };
+    let notesChanged = false;
+    let picturesChanged = false;
+
+    // 1. Pictures removed here: delete the cloud copies made before the removal.
+    for (const [id, at] of Object.entries(state.gone)) {
+      const old = (await filesOf(id)).filter(f => f.at <= at).map(f => f.path);
+      if (old.length) ok(await bucket.remove(old));
+      if (state.gone[id] === at) delete state.gone[id];
+      saveState();
+    }
+
+    for (const p of [...projects]) {
+      const mine = state.mine[p.id];
+      const cloud = p.pic; // { at, has } or undefined (no picture was ever synced)
+
+      // 2. The newest change wins.
+      if (mine && (!cloud || cloud.at < mine.at)) {
+        p.pic = { at: mine.at, has: true }; // my picture is newer: tell the other devices
+        p.updatedAt = Date.now();
+        notesChanged = true;
+      } else if (cloud?.has && (!mine || cloud.at > mine.at)) {
+        const { data: blob, error } = await bucket.download(`${folder(p.id)}/${cloud.at}`);
+        if (error) {
+          // the other device may not have uploaded it yet: try again at the next sync
+          console.warn(`Picture of "${p.name}" is not in the cloud yet:`, error.message || error);
+        } else if (state.mine[p.id] === mine) { // the user did not change the picture meanwhile
+          await keep(p.id, blob, cloud.at, true);
+          picturesChanged = true;
+        }
+      } else if (cloud && !cloud.has && mine && cloud.at >= mine.at) {
+        await dropLocal(p.id); // removed on another device
+        picturesChanged = true;
+      }
+
+      // 3. Upload my picture if the cloud does not have it yet, then delete older copies.
+      const now = state.mine[p.id];
+      if (now && !now.up && blobs.has(p.id)) {
+        const blob = blobs.get(p.id);
+        ok(await bucket.upload(`${folder(p.id)}/${now.at}`, blob, { contentType: blob.type || 'image/webp', upsert: true }));
+        const old = (await filesOf(p.id)).filter(f => f.at < now.at).map(f => f.path);
+        if (old.length) ok(await bucket.remove(old));
+        if (state.mine[p.id]?.at === now.at) state.mine[p.id].up = true;
+        saveState();
+      }
+    }
+
+    // 4. Pictures of projects that were deleted on another device: remove them here too.
+    for (const id of Object.keys(state.mine)) {
+      if (!projects.some(p => p.id === id)) { await dropLocal(id); picturesChanged = true; }
+    }
+
+    if (picturesChanged && !notesChanged) render();
+    return notesChanged;
+  }
+
+  const ready = load();
   return {
-    ready: load(),
+    ready,
     url: id => urls.get(id) || '',
     has: id => urls.has(id),
-    set, remove, exportAll, importAll, setDemo,
+    set, remove, exportAll, importAll, setDemo, syncWithCloud,
   };
 })();

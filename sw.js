@@ -1,6 +1,6 @@
 // Service worker: makes the app work offline.
 // Strategy: try the network first (so you always get updates), fall back to the cache when offline.
-const CACHE = 'freelance-tracker-v27';
+const CACHE = 'freelance-tracker-v29';
 // When you change files: raise this number AND the ?v= numbers in index.html (they make browsers load fresh files).
 // Other sites whose files may be cached for offline use: the Supabase library and the Cute style fonts.
 const CDNS = ['https://cdn.jsdelivr.net', 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
@@ -20,6 +20,10 @@ const ASSETS = [
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
   './icons/apple-touch-icon.png',
+  // ready-made card covers: 13 topics, 3 pictures each (about 300 KB in all)
+  ...['architecture', 'brand', 'code', 'general', 'illustration', 'interior', 'photo',
+      'presentation', 'print', 'social', 'text', 'video', 'web']
+    .flatMap(name => ['', '-2', '-3'].map(n => `./covers/${name}${n}.webp`)),
 ];
 
 self.addEventListener('install', event => {

@@ -198,10 +198,18 @@ function formatDate(iso) {
   return parseDate(iso).toLocaleDateString(LANG, { day: 'numeric', month: 'short' });
 }
 
+/**
+ * The work is with the client: on review or done. Then the deadline is met, so the project
+ * is never overdue, shows no "due soon" warning and gets no reminders.
+ */
+function handedIn(p) {
+  return p.status === 'review' || p.status === 'done';
+}
+
 /** Text and colour class for the deadline badge. */
 function deadlineInfo(p) {
   if (!p.deadline) return null;
-  if (p.status === 'done') return { cls: '', text: '📅 ' + formatDate(p.deadline) };
+  if (handedIn(p)) return { cls: '', text: '📅 ' + formatDate(p.deadline) };
   const d = daysLeft(p.deadline);
   if (d < 0) return { cls: 'overdue', text: '⚠ ' + t('daysOverdue', { n: -d }) };
   if (d === 0) return { cls: 'overdue', text: '⏰ ' + t('dueToday') };
@@ -211,7 +219,7 @@ function deadlineInfo(p) {
 }
 
 function isOverdue(p) {
-  return p.status !== 'done' && p.deadline && daysLeft(p.deadline) < 0;
+  return !handedIn(p) && p.deadline && daysLeft(p.deadline) < 0;
 }
 
 function toast(message) {
@@ -293,8 +301,69 @@ function groupByClient(list) {
 }
 const sumOf = items => items.reduce((s, p) => s + (Number(p.price) || 0), 0);
 
-/** byClient: the card shows the status (the group already shows the client). */
-function pictureCardHTML(p, byClient = false) {
+/*
+ * Ready-made covers (covers/*.webp) for cards without a picture of their own.
+ * The first word of the project name (then of the notes) that fits a topic picks the cover,
+ * so "Фото для сайта" gets the photo cover. A word fits when it starts with one of the stems;
+ * the longest stem wins ("постер" is print, not "пост" = social).
+ * Stems of 1–2 letters must be the whole word. Stems of 3–4 letters allow only a short ending
+ * ("пост", "посты"), so "постоянный" or "знакомство" do not count.
+ */
+const COVER_WORDS = {
+  architecture: 'архитект массинг генплан мастерплан фасад здани застройк квартал территор благоустр ландшафт урбан гп жк architect massing masterplan facade building urban landscape',
+  interior: 'интерьер квартир планировк кухн спальн гостин ремонт мебел декор шоурум interior apartment furniture kitchen bedroom decor',
+  brand: 'лого логот брендбук бренд фирменн айдентик нейминг визитк знак logo brand identity naming',
+  web: 'сайт лендинг веб вебдиз интерфейс приложени интернет фигм дашборд landing website webdesign figma dashboard ecommerce ui ux app web',
+  social: 'сторис пост соцсет инстаграм инста баннер реклам таргет контент карусел аватар smm instagram stories post banner social carousel ads вк vk',
+  video: 'видео ролик монтаж превью ютуб рилс анимац моушн клип трейлер стрим тикток шортс youtube video reels motion animation trailer stream tiktok shorts',
+  print: 'упаковк этикетк наклейк стикер флаер буклет листовк плакат постер афиш меню печат полиграф открытк приглашени прайс каталог журнал книг альбом фотоальбом мерч футболк вывеск label packaging package sticker flyer poster print menu catalog invitation magazine book merch signage',
+  illustration: 'иллюстрац рисун рисов персонаж комикс скетч портрет картин арт illustration drawing character comic sketch portrait art',
+  presentation: 'презентац слайд инфограф отчет питч диаграм график pitch deck presentation slides infographic report chart кп',
+  text: 'текст стать копирайт рерайт перевод блог редактур сценари письм рассылк описани сео seo copy copywrit article translation blog text writing newsletter',
+  code: 'разработ код программ скрипт бот парсер сервер бэкенд фронтенд интеграц автоматиз база api develop code coding bot script backend frontend parser server integration automation database',
+  photo: 'фото фотос фотог фотош ретуш съемк предметк камер photo retouch shoot camera',
+};
+const COVER_STEMS = Object.entries(COVER_WORDS).flatMap(([cover, stems]) => stems.split(' ').map(stem => [stem, cover]));
+
+function coverFor(p) {
+  const text = `${p.name || ''} ${(p.notes || '').slice(0, 200)}`.toLowerCase().replace(/ё/g, 'е');
+  for (const word of text.split(/[^a-zа-я0-9]+/)) {
+    if (!word) continue;
+    let best = null;
+    for (const [stem, cover] of COVER_STEMS) {
+      const fits = stem.length <= 2 ? word === stem
+        : word.startsWith(stem) && (stem.length > 4 || word.length <= stem.length + 3);
+      if (fits && (!best || stem.length > best[0].length)) best = [stem, cover];
+    }
+    if (best) return best[1];
+  }
+  return 'general';
+}
+
+// Every topic has 3 covers: "print.webp", "print-2.webp", "print-3.webp".
+// The project id picks one, so a project usually keeps the same cover.
+// used = { topic: [times each cover is already used in this group] }: if the picked cover is
+// already used there, the least used one is taken, so cards side by side look different.
+const COVER_VARIANTS = ['', '-2', '-3'];
+function coverFile(p, used = {}) {
+  const topic = coverFor(p);
+  let h = 0;
+  for (const ch of String(p.id)) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  const counts = used[topic] ||= COVER_VARIANTS.map(() => 0);
+  let pick = h % COVER_VARIANTS.length;
+  for (let k = 1; k < COVER_VARIANTS.length; k++) {
+    const other = (h + k) % COVER_VARIANTS.length;
+    if (counts[other] < counts[pick]) pick = other;
+  }
+  counts[pick]++;
+  return `covers/${topic}${COVER_VARIANTS[pick]}.webp`;
+}
+
+/**
+ * byClient: the card shows the status (the group already shows the client).
+ * usedCovers: covers already shown in this group (see coverFile).
+ */
+function pictureCardHTML(p, byClient = false, usedCovers = {}) {
   const src = Pictures.url(p.id);
   const dl = deadlineInfo(p);
   const price = Number(p.price) > 0 ? `<span class="pcard-price">${money(p.price)}</span>` : '';
@@ -304,8 +373,10 @@ function pictureCardHTML(p, byClient = false) {
     : `<div class="client">${esc(p.client)}</div>`;
   return `
     <article class="pcard ${isOverdue(p) ? 'late' : ''}" data-id="${p.id}" tabindex="0">
-      <div class="pcard-pic ${src ? '' : 'empty'}">
-        ${src ? `<img src="${src}" alt="">` : `<span class="pcard-letter" aria-hidden="true">${letter}</span>`}
+      <div class="pcard-pic ${src ? '' : 'cover'}">
+        ${src ? `<img src="${src}" alt="">`
+          // the letter stays under the ready-made cover, so it shows if the cover cannot load
+          : `<span class="pcard-letter" aria-hidden="true">${letter}</span><img src="${coverFile(p, usedCovers)}" alt="" loading="lazy" decoding="async">`}
         <button type="button" class="pcard-add" data-action="picture">${src ? '✎ ' + esc(t('changePicture')) : '+ ' + esc(t('addPicture'))}</button>
       </div>
       <div class="pcard-body">
@@ -317,11 +388,12 @@ function pictureCardHTML(p, byClient = false) {
 }
 
 function pictureGroupHTML({ label, count, items, attrs, byClient }) {
+  const usedCovers = {};
   return `
     <section class="pb-col" ${attrs}>
       <div class="pb-arrow"><span>${esc(label)}</span> <b>(${count})</b></div>
       <div class="pb-sum">${money(sumOf(items))}</div>
-      <div class="pb-cards">${items.map(p => pictureCardHTML(p, byClient)).join('') || `<div class="pb-empty">${esc(t('pbEmpty'))}</div>`}</div>
+      <div class="pb-cards">${items.map(p => pictureCardHTML(p, byClient, usedCovers)).join('') || `<div class="pb-empty">${esc(t('pbEmpty'))}</div>`}</div>
     </section>`;
 }
 
@@ -528,6 +600,7 @@ function openProject(id = null, preset = {}) {
   form.paid.checked = !!p.paid;
   form.notes.value = p.notes || '';
   draftTasks = (p.tasks || []).map(s => ({ ...s })); // a copy: Cancel throws the changes away
+  editingTask = -1;
   renderSubtasks();
   $('#importHint').hidden = true;
   pendingPicture = null;
@@ -555,6 +628,7 @@ form.addEventListener('submit', e => {
     notes: form.notes.value.trim(),
   };
   if (!data.name || !data.client) return;
+  finishSubtaskEdit(true); // a subtask text that is still open is saved too
   addSubtask(); // text typed in "New subtask" but not added yet is not lost
   data.tasks = draftTasks.map(s => ({ ...s }));
 
@@ -574,15 +648,40 @@ form.addEventListener('submit', e => {
 /* ---------- subtasks in the project form ---------- */
 // Like the picture, the list is changed here and saved with the project when the user presses Save.
 let draftTasks = []; // [{ id, text, done }]
+let editingTask = -1; // index of the subtask whose text is being changed (✎), or -1
 
 function renderSubtasks() {
-  $('#subtaskList').innerHTML = draftTasks.map((s, i) => `
+  $('#subtaskList').innerHTML = draftTasks.map((s, i) => i === editingTask ? `
+    <li class="subtask editing" data-i="${i}">
+      <input class="subtask-edit-input" value="${esc(s.text)}" maxlength="200" aria-label="${esc(t('editSubtask'))}">
+    </li>` : `
     <li class="subtask ${s.done ? 'done' : ''}" data-i="${i}">
       <label><input type="checkbox" ${s.done ? 'checked' : ''}><span>${esc(s.text)}</span></label>
+      <button type="button" class="subtask-edit" title="${esc(t('editSubtask'))}" aria-label="${esc(t('editSubtask'))}">✎</button>
       <button type="button" class="subtask-del" title="${esc(t('removeSubtask'))}" aria-label="${esc(t('removeSubtask'))}">×</button>
     </li>`).join('');
   const done = draftTasks.filter(s => s.done).length;
   $('#subtaskCount').textContent = draftTasks.length ? t('subtasksDone', { done, total: draftTasks.length }) : '';
+}
+
+/** Open the text of a subtask for changing. */
+function startSubtaskEdit(i) {
+  finishSubtaskEdit(true);
+  editingTask = i;
+  renderSubtasks();
+  const input = $('#subtaskList .subtask-edit-input');
+  input.focus();
+  input.setSelectionRange(input.value.length, input.value.length); // cursor at the end, to fix a typo
+}
+
+/** Close the open subtask text: keep = save the new text (an empty text keeps the old one). */
+function finishSubtaskEdit(keep) {
+  if (editingTask < 0) return;
+  const i = editingTask;
+  const text = $('#subtaskList .subtask-edit-input')?.value.trim();
+  editingTask = -1; // first, so the "blur" that comes when the field disappears does nothing
+  if (keep && text && draftTasks[i]) draftTasks[i].text = text;
+  renderSubtasks();
 }
 
 function addSubtask() {
@@ -603,14 +702,37 @@ $('#subtaskInput').addEventListener('keydown', e => {
 });
 $('#subtaskList').addEventListener('change', e => {
   const li = e.target.closest('.subtask');
-  if (!li) return;
+  if (!li || e.target.type !== 'checkbox') return; // the ✎ text field sends "change" too
   draftTasks[li.dataset.i].done = e.target.checked;
   renderSubtasks();
 });
 $('#subtaskList').addEventListener('click', e => {
+  const li = e.target.closest('.subtask');
+  if (!li) return;
+  if (e.target.closest('.subtask-edit')) return startSubtaskEdit(Number(li.dataset.i));
   if (!e.target.closest('.subtask-del')) return;
-  draftTasks.splice(Number(e.target.closest('.subtask').dataset.i), 1);
+  finishSubtaskEdit(true);
+  draftTasks.splice(Number(li.dataset.i), 1);
   renderSubtasks();
+});
+$('#subtaskList').addEventListener('keydown', e => {
+  if (!e.target.matches('.subtask-edit-input') || e.isComposing) return;
+  if (e.key === 'Enter') {
+    e.preventDefault(); // Enter saves this subtask, not the whole form
+    finishSubtaskEdit(true);
+  } else if (e.key === 'Escape') {
+    e.preventDefault(); // Esc closes only the subtask field, not the whole form
+    e.stopPropagation();
+    finishSubtaskEdit(false);
+  }
+});
+// Pressing ✎ or × must not take the focus from an open subtask field first:
+// that would redraw the list under the mouse, and the click would be lost.
+$('#subtaskList').addEventListener('mousedown', e => {
+  if (e.target.closest('.subtask-edit, .subtask-del')) e.preventDefault();
+});
+$('#subtaskList').addEventListener('focusout', e => {
+  if (e.target.matches('.subtask-edit-input')) finishSubtaskEdit(true);
 });
 
 /**
@@ -650,13 +772,25 @@ function isPicture(file) {
   return !!file && (/^image\//.test(file.type) || /\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i.test(file.name || ''));
 }
 
+/**
+ * Write the picture change into the project. Projects sync, so this note tells
+ * the other devices to download or remove the picture (see pictures.js).
+ */
+function notePicture(id, at, has) {
+  const p = projects.find(x => x.id === id);
+  if (!p || DEMO) return render();
+  p.pic = { at, has };
+  p.updatedAt = Date.now();
+  saveProjects();
+}
+
 function savePendingPicture(id) {
   const pic = pendingPicture;
   pendingPicture = null;
   if (pic instanceof Blob) {
-    Pictures.set(id, pic).then(render).catch(() => toast(t('pictureFailed')));
+    Pictures.set(id, pic).then(at => notePicture(id, at, true)).catch(() => toast(t('pictureFailed')));
   } else if (pic === 'remove') {
-    Pictures.remove(id).then(render);
+    Pictures.remove(id).then(at => notePicture(id, at, false));
   }
 }
 
@@ -685,7 +819,7 @@ $('#picFile').addEventListener('change', e => {
 
 function setPictureNow(id, file) {
   Pictures.set(id, file)
-    .then(() => { render(); toast(t('pictureAdded')); })
+    .then(at => { notePicture(id, at, true); toast(t(DEMO ? 'pictureDemo' : 'pictureAdded')); })
     .catch(() => toast(t('pictureFailed')));
 }
 
@@ -995,10 +1129,21 @@ function applyLanguage() {
   menuForm.currency.value = settings.currency;
   menuForm.theme.innerHTML = Object.keys(THEMES).map(id => `<option value="${id}">${t('theme.' + id)}</option>`).join('');
   menuForm.theme.value = document.documentElement.dataset.theme || deviceTheme();
+  renderDemoNote();
   render();
   updateNotifyButton();
   if (typeof Sync !== 'undefined') Sync.refresh();
 }
+/** In the demo nothing is saved: say so at the top, with a link to the user's own tracker. */
+function renderDemoNote() {
+  const box = $('#demoNote');
+  box.hidden = !DEMO;
+  if (!DEMO) return;
+  const own = new URL(location.href);
+  own.searchParams.delete('demo');
+  box.innerHTML = `<span>🧪 ${esc(t('demoNote'))}</span><a href="${esc(own.pathname + own.search)}">${esc(t('demoOpenOwn'))}</a>`;
+}
+
 menuForm.addEventListener('submit', e => {
   e.preventDefault();
   settings.currency = menuForm.currency.value || 'USD';
@@ -1140,7 +1285,7 @@ function checkReminders() {
   const sent = load(KEYS.notified, {});
   const due = [];
   for (const p of projects) {
-    if (p.status === 'done' || !p.deadline) continue;
+    if (handedIn(p) || !p.deadline) continue;
     const d = daysLeft(p.deadline);
     if (d > 1) continue;
     const key = `${p.id}:${today}`;
@@ -1170,18 +1315,19 @@ function checkReminders() {
 
 /* ================= Start ================= */
 
-/** Simple drawn pictures for the demo projects (one is left without a picture on purpose). */
-function addDemoPictures() {
-  const art = {
-    demo0: ['#e0dcff', '#7c6cf0', '<rect x="120" y="40" width="70" height="140" rx="12" fill="#fff"/><rect x="210" y="55" width="70" height="140" rx="12" fill="#fff" opacity=".85"/><rect x="132" y="62" width="46" height="8" rx="4" fill="#7c6cf0"/><rect x="132" y="80" width="46" height="40" rx="6" fill="#c9c2ff"/><rect x="222" y="77" width="46" height="60" rx="6" fill="#c9c2ff"/>'],
-    demo2: ['#d6ecff', '#2f8fe8', '<rect x="60" y="40" width="280" height="160" rx="10" fill="#fff"/><rect x="60" y="40" width="280" height="22" rx="10" fill="#2f8fe8"/><rect x="80" y="80" width="140" height="14" rx="7" fill="#2f8fe8"/><rect x="80" y="104" width="100" height="10" rx="5" fill="#b9dcff"/><rect x="80" y="136" width="70" height="24" rx="12" fill="#2f8fe8"/><rect x="240" y="78" width="80" height="100" rx="8" fill="#b9dcff"/>'],
-    demo3: ['#ffe0ec', '#e0457b', [0, 1, 2].flatMap(c => [0, 1].map(r => `<rect x="${95 + c * 75}" y="${45 + r * 75}" width="65" height="65" rx="10" fill="${(c + r) % 2 ? '#fff' : '#f7a8c4'}"/>`)).join('')],
-    demo4: ['#fff0d6', '#e08a12', '<rect x="70" y="50" width="260" height="50" rx="8" fill="#fff"/><rect x="90" y="115" width="220" height="40" rx="8" fill="#f8c77a"/><rect x="110" y="168" width="180" height="30" rx="8" fill="#fff"/><circle cx="100" cy="75" r="12" fill="#e08a12"/><rect x="125" y="68" width="150" height="14" rx="7" fill="#e08a12"/>'],
-  };
-  for (const [id, [bg, accent, shapes]] of Object.entries(art)) {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240"><defs><linearGradient id="g" x2="1" y2="1"><stop offset="0" stop-color="${bg}"/><stop offset="1" stop-color="${accent}" stop-opacity=".35"/></linearGradient></defs><rect width="400" height="240" fill="url(#g)"/>${shapes}</svg>`;
-    Pictures.setDemo(id, new Blob([svg], { type: 'image/svg+xml' }));
-  }
+/**
+ * "Own" pictures for four demo projects, in the same clay style as the covers.
+ * The other demo projects show ready-made covers. If a file cannot load (offline), that card shows a cover too.
+ */
+async function addDemoPictures() {
+  const files = { demo0: 'app', demo2: 'landing', demo3: 'instagram', demo4: 'banners' };
+  await Promise.all(Object.entries(files).map(async ([id, name]) => {
+    try {
+      const res = await fetch(`demo/${name}.webp`);
+      if (res.ok) Pictures.setDemo(id, await res.blob());
+    } catch { /* no network: keep the cover */ }
+  }));
+  render();
 }
 if (DEMO) addDemoPictures();
 

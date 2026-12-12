@@ -254,9 +254,16 @@ dialog input, dialog select, dialog textarea {
 .subtask label input { width: 18px; height: 18px; min-height: 0; padding: 0; flex: none; accent-color: var(--ok); }
 .subtask label span { overflow-wrap: anywhere; }
 .subtask.done label span { text-decoration: line-through; color: var(--muted); }
-.subtask-del { border: 0; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; padding: 2px 6px; border-radius: 6px; opacity: .5; }
-.subtask:hover .subtask-del, .subtask-del:focus-visible { opacity: 1; }
+.subtask label { flex: 1; min-width: 0; }
+.subtask-del, .subtask-edit { border: 0; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; padding: 2px 6px; border-radius: 6px; opacity: .5; flex: none; }
+.subtask-edit { font-size: 15px; }
+.subtask:hover .subtask-del, .subtask-del:focus-visible,
+.subtask:hover .subtask-edit, .subtask-edit:focus-visible { opacity: 1; }
 .subtask-del:hover { color: var(--danger); }
+.subtask-edit:hover { color: var(--primary); }
+/* the same height as a normal row, so the rows below do not move while a text is open */
+.subtask-edit-input { flex: 1; min-width: 0; height: 24px; min-height: 0; padding: 0 8px; font-size: 15px; }
+@media (hover: none) { .subtask-del, .subtask-edit { opacity: .8; } }
 .subtask-add { display: flex; gap: 8px; }
 .subtask-add input { flex: 1; min-width: 0; }
 
@@ -429,9 +436,10 @@ label.check input { width: 20px; height: 20px; min-height: 0; }
   opacity: 0;
   transition: opacity .15s;
 }
-.pcard:hover .pcard-add, .pcard:focus-within .pcard-add, .pcard-pic.empty .pcard-add { opacity: 1; }
-.pcard-pic.empty .pcard-add { position: static; grid-area: 1 / 1; align-self: end; margin-bottom: 10px; border: 1px dashed var(--pbc); }
-.pcard-pic.empty .pcard-letter { grid-area: 1 / 1; }
+.pcard:hover .pcard-add, .pcard:focus-within .pcard-add { opacity: 1; }
+/* ready-made cover: lies over the letter (the letter shows only if the cover cannot load) */
+.pcard-pic.cover img { position: absolute; inset: 0; }
+[data-theme="dark"] .pcard-pic.cover img { filter: brightness(.9); }
 @media (hover: none) { .pcard-add { opacity: 1; } }
 .pcard-body { padding: 10px 12px 12px; }
 .pcard-body .title { font-weight: 650; }
@@ -633,6 +641,20 @@ label.check input { width: 20px; height: 20px; min-height: 0; }
   .bell-btn.ring .bell-body, .bell-btn.ring .bell-clapper { animation: none; }
   .bell-slash, .bell-slash-gap { transition: none; }
 }
+
+/* ---------- demo notice: nothing is saved in the demo ---------- */
+.demo-note {
+  margin: 14px 16px 0;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+  font-size: 14px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px;
+}
+.demo-note[hidden] { display: none; }
+.demo-note a { color: var(--primary); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.demo-note a:hover { text-decoration: underline; }
 
 /* ---------- in-app reminder banner (when browser notifications are blocked) ---------- */
 .reminder-banner {
