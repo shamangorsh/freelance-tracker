@@ -837,8 +837,7 @@ button.stat[aria-pressed="true"], [data-theme="cute"] button.stat[aria-pressed="
 .bcard-body { flex: 1; min-width: 0; padding: 7px 11px 6px; display: flex; flex-direction: column; }
 .bcard-title { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13.5px; }
 .bcard-title span, .bcard-client > span:not(.badge), .bcard-line, .bcard-tasks { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bcard-client { display: flex; align-items: center; gap: 6px; margin-left: 1px; color: var(--c-client); font-size: 12.5px; }
-.bcard-client .bdot { width: 6px; height: 6px; background: var(--c-client); }
+.bcard-client { display: flex; align-items: center; gap: 6px; color: var(--c-client); font-size: 12.5px; }
 .bcard-client .badge { margin-left: auto; padding: 0 6px; font-size: 11px; }
 .bcard-line { flex: none; color: var(--muted); font-size: 12.5px; }
 .bcard-tasks { flex: none; align-self: flex-start; max-width: 100%; padding: 0; border: 0; background: none; color: var(--c-progress); font-size: 12.5px; text-align: left; }

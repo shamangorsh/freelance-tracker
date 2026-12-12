@@ -54,7 +54,7 @@ function boardCardHTML(p, used) {
       ${boardPicHTML(p, 'bpic', used)}
       <div class="bcard-body">
         <div class="bcard-title"><i class="bdot c-${p.status}"></i><span title="${esc(p.name)}">${esc(p.name)}</span></div>
-        ${p.client || p.share ? `<div class="bcard-client">${p.client ? `<i class="bdot"></i><span>${esc(p.client)}</span>` : ''}${sharedBadgeHTML(p)}</div>` : ''}
+        ${p.client || p.share ? `<div class="bcard-client">${p.client ? `<span>${esc(p.client)}</span>` : ''}${sharedBadgeHTML(p)}</div>` : ''}
         <div class="bcard-line" title="${esc(`${u.text} · ${money(p.price)}`)}"><span class="${u.cls}">${esc(u.text)}</span> · ${priceOf(p) ? money(p.price) : '—'}${pay}</div>
         ${tasks.length ? `<button type="button" class="bcard-tasks ${next ? '' : 'all'}" data-action="tasks" aria-expanded="${open}">${next ? (open ? '▼' : '▶') : '✓'} ${done}/${tasks.length}${next ? ' · ' + esc(next.text) : ''}</button>` : ''}
         ${open ? rowChecklistHTML(p) : ''}
