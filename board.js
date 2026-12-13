@@ -117,8 +117,28 @@ function showPictureSize() {
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', on);
   });
+  keepRowHeights(board);
 }
 addEventListener('resize', showPictureSize);
+
+/**
+ * Cards in one row have the same height. An open task list must make only its own card higher, so the
+ * heights are measured as if all lists were closed, and every card keeps that height as its minimum.
+ */
+function keepRowHeights(board) {
+  const work = board.querySelector('[data-scroll="work"]');
+  const top = work.scrollTop;
+  const cards = [...board.querySelectorAll('.bcard')];
+  cards.forEach(c => { c.style.minHeight = ''; });
+  board.classList.remove('list-open');
+  if (!board.querySelector('.row-tasks')) return;
+  board.classList.add('measuring');
+  const heights = cards.map(c => c.getBoundingClientRect().height);
+  board.classList.remove('measuring');
+  cards.forEach((c, i) => { if (heights[i]) c.style.minHeight = heights[i] + 'px'; });
+  board.classList.add('list-open');
+  work.scrollTop = top;
+}
 
 function renderBoard() {
   const searching = !!statFilter || $('#search').value.trim() !== '';

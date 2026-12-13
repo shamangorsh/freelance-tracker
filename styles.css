@@ -840,6 +840,8 @@ button.stat[aria-pressed="true"], [data-theme="cute"] button.stat[aria-pressed="
 .bcard-tasks:hover { text-decoration: underline; }
 .bcard-tasks.all { color: var(--ok); }
 .bcard .row-tasks { margin: 4px 0; }
+.board.measuring .row-tasks { display: none; } /* see keepRowHeights() in board.js */
+.board.list-open .bgrid { align-items: start; }
 .bcard .row-tasks label { font-size: 13px; }
 .bcard .row-tasks li { flex-wrap: wrap; }
 .bcard-foot { display: flex; align-items: center; min-height: 24px; margin-top: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
