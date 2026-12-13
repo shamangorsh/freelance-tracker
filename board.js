@@ -117,28 +117,43 @@ function showPictureSize() {
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', on);
   });
-  keepRowHeights(board);
+  packCards(board);
 }
 addEventListener('resize', showPictureSize);
 
 /**
- * Cards in one row have the same height. An open task list must make only its own card higher, so the
- * heights are measured as if all lists were closed, and every card keeps that height as its minimum.
+ * Cards in one row have the same height. While a task list is open, only its own card gets higher and
+ * the cards under its neighbours move up, so there is no empty space: every card keeps its column and
+ * the height it has with all lists closed, and the columns are filled one by one from the top.
+ * (.packed in styles.css: rows of 1px, so a card may start at any height.)
  */
-function keepRowHeights(board) {
+function packCards(board) {
   const work = board.querySelector('[data-scroll="work"]');
   const top = work.scrollTop;
-  const cards = [...board.querySelectorAll('.bcard')];
-  cards.forEach(c => { c.style.minHeight = ''; });
-  board.classList.remove('list-open');
-  if (!board.querySelector('.row-tasks')) return;
-  board.classList.add('measuring');
-  const heights = cards.map(c => c.getBoundingClientRect().height);
-  board.classList.remove('measuring');
-  cards.forEach((c, i) => { if (heights[i]) c.style.minHeight = heights[i] + 'px'; });
-  board.classList.add('list-open');
+  for (const grid of board.querySelectorAll('.bgrid')) {
+    const cards = [...grid.querySelectorAll('.bcard')];
+    grid.classList.remove('packed');
+    cards.forEach(c => { c.style.minHeight = c.style.gridArea = ''; });
+    if (!grid.querySelector('.row-tasks') || !grid.offsetHeight) continue;
+
+    grid.classList.add('measuring');
+    const closed = cards.map(c => c.getBoundingClientRect().height);
+    grid.classList.remove('measuring');
+    cards.forEach((c, i) => { c.style.minHeight = closed[i] + 'px'; });
+
+    const { gridTemplateColumns, columnGap } = getComputedStyle(grid);
+    const ends = gridTemplateColumns.split(' ').map(() => 1); // the first free row of every column
+    grid.classList.add('packed');
+    const spans = cards.map(c => Math.ceil(c.getBoundingClientRect().height + parseFloat(columnGap)));
+    cards.forEach((c, i) => {
+      const col = i % ends.length;
+      c.style.gridArea = `${ends[col]} / ${col + 1} / span ${spans[i]}`;
+      ends[col] += spans[i];
+    });
+  }
   work.scrollTop = top;
 }
+document.fonts?.addEventListener('loadingdone', showPictureSize); // another font = other heights
 
 function renderBoard() {
   const searching = !!statFilter || $('#search').value.trim() !== '';
