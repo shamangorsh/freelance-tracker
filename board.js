@@ -51,10 +51,10 @@ function boardCardHTML(p, used) {
   const pay = p.paid ? ` · <span class="green">${esc(t('paidLower'))}</span>`
     : prepaidOf(p) ? ` · ${esc(t('receivedShort', { sum: money(receivedOf(p)) }))}` : '';
   return `
-    <article class="bcard late-${u.cls || 'none'}" draggable="true" data-id="${p.id}" tabindex="0">
+    <article class="bcard late-${u.cls || 'none'} ${isFocus(p) ? 'focus' : ''}" draggable="true" data-id="${p.id}" tabindex="0">
       ${boardPicHTML(p, 'bpic', used)}
       <div class="bcard-body">
-        <div class="bcard-title"><span title="${esc(p.name)}">${esc(p.name)}</span></div>
+        <div class="bcard-title"><span title="${esc(p.name)}">${esc(p.name)}</span>${focusButtonHTML(p)}</div>
         ${p.client || p.share ? `<div class="bcard-client">${p.client ? `<span>${esc(p.client)}</span>` : ''}${sharedBadgeHTML(p)}</div>` : ''}
         <div class="bcard-line" title="${esc(`${u.text} · ${money(p.price)}`)}"><span class="${u.cls}">${esc(u.text)}</span> · ${priceOf(p) ? money(p.price) : '—'}${pay}</div>
         ${tasks.length ? `<button type="button" class="bcard-tasks ${next ? '' : 'all'}" data-action="tasks" aria-expanded="${open}">${open ? '▼' : '▶'} ${done}/${tasks.length}${next ? ' · ' + esc(next.text) : ''}</button>` : ''}
@@ -70,8 +70,8 @@ function boardCardHTML(p, used) {
 function boardRowHTML(p, { dot, meta, cls = '', action }, used) {
   const tip = [p.name, p.client, priceOf(p) && money(p.price), p.deadline && formatDate(p.deadline)].filter(Boolean).join(' · ');
   return `
-    <div class="brow" draggable="true" data-id="${p.id}" tabindex="0" title="${esc(tip)}">
-      <i class="bdot ${dot}"></i>${boardPicHTML(p, 'bthumb', used)}<span class="name">${esc(p.name)}</span>
+    <div class="brow ${isFocus(p) ? 'focus' : ''}" draggable="true" data-id="${p.id}" tabindex="0" title="${esc(tip)}">
+      <i class="bdot ${dot}"></i>${boardPicHTML(p, 'bthumb', used)}<span class="name">${esc(p.name)}</span>${focusButtonHTML(p)}
       <span class="meta ${cls}">${meta}</span>${action}
     </div>`;
 }

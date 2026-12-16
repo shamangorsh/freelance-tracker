@@ -268,9 +268,17 @@ function filtered() {
 }
 
 /** Active before done; finished but unpaid before paid; then nearest deadline (overdue first); then no deadline. */
+/** ★ "Today": the project is highlighted and comes first in its group until midnight (p.focus = the day it was marked). */
+const isFocus = p => p.focus === todayISO();
+function focusButtonHTML(p) {
+  const on = isFocus(p);
+  return `<button type="button" class="focus-btn ${on ? 'on' : ''}" data-action="focus" aria-pressed="${on}" title="${esc(t(on ? 'focusOff' : 'focusOn'))}" aria-label="${esc(t(on ? 'focusOff' : 'focusOn'))}">★</button>`;
+}
+
 function byDeadline(a, b) {
   const aDone = a.status === 'done', bDone = b.status === 'done';
   if (aDone !== bDone) return aDone ? 1 : -1;
+  if (isFocus(a) !== isFocus(b)) return isFocus(a) ? -1 : 1; // ★ today first
   if (aDone && !!a.paid !== !!b.paid) return a.paid ? 1 : -1; // money you still have to get comes first
   if (!a.deadline && !b.deadline) return (b.createdAt || 0) - (a.createdAt || 0);
   if (!a.deadline) return 1;
@@ -569,9 +577,9 @@ function listRowHTML(p, byClient) {
   const pill = byClient ? `<span class="status-pill ${p.status}">${esc(statusLabel(p.status))}</span>` : '';
   const tasks = subtaskBadgeHTML(p, true);
   return `
-      <div class="list-row" data-id="${p.id}">
+      <div class="list-row ${isFocus(p) ? 'focus' : ''}" data-id="${p.id}">
         <div>
-          <div class="title">${esc(p.name)}</div>
+          <div class="title">${esc(p.name)} ${focusButtonHTML(p)}</div>
           ${byClient || !p.client ? '' : `<div class="client">${esc(p.client)}</div>`}
           ${(pill || dl || tasks || p.share) ? `<div class="row-meta">${pill}${dl ? `<span class="badge ${dl.cls}">${dl.text}</span>` : ''}${tasks}${sharedBadgeHTML(p)}</div>` : ''}
         </div>
@@ -1076,6 +1084,10 @@ view.addEventListener('click', e => {
   if (action === 'togglePaid') {
     const p = projects.find(x => x.id === id);
     return update(id, { paid: !p.paid });
+  }
+  if (action === 'focus') {
+    const p = projects.find(x => x.id === id);
+    return update(id, { focus: isFocus(p) ? null : todayISO() });
   }
   openProject(id);
 });

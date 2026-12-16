@@ -954,3 +954,16 @@ button.stat[aria-pressed="true"], [data-theme="cute"] button.stat[aria-pressed="
 }
 @media (min-width: 1000px) and (max-width: 1439px) { .one-screen .fab { font-size: 20px; } .one-screen .fab::after { content: none; } }
 @media (min-width: 1000px) and (max-width: 1279px) { .one-screen .brand h1 { display: none; } .one-screen .stats { gap: 12px; padding-left: 12px; } }
+
+/* ★ highlighted for today (app.js isFocus) */
+:root { --focus: #f2b83b; }
+.focus-btn { flex: none; padding: 0 3px; border: 0; background: none; color: var(--muted); font-size: 14px; line-height: 1; opacity: 0; cursor: pointer; transition: opacity .12s, color .12s; }
+.focus-btn:hover { color: var(--focus); }
+.focus-btn.on { color: var(--focus); opacity: 1; }
+:is(.bcard, .brow, .list-row):is(:hover, :focus-within) .focus-btn { opacity: 1; }
+@media (hover: none) { .focus-btn { opacity: .55; } }
+.bcard.focus, .list-row.focus { border-color: var(--focus); box-shadow: inset 0 0 0 1px var(--focus); background: color-mix(in srgb, var(--focus) 7%, var(--card, var(--surface))); }
+.bcard.focus:hover { background: color-mix(in srgb, var(--focus) 11%, var(--card)); }
+.brow.focus .name { color: var(--focus); }
+.bcard-title .focus-btn { margin-left: auto; }
+.list-row .title .focus-btn { vertical-align: 1px; }

@@ -155,6 +155,8 @@ const I18N = {
     cancel: 'Cancel',
     dontSave: 'Don’t save',
     noName: 'No name',
+    focusOn: 'Highlight for today: it goes to the top until midnight',
+    focusOff: 'Remove the highlight',
     save: 'Save',
 
     // messages
@@ -404,6 +406,8 @@ const I18N = {
     cancel: 'Отмена',
     dontSave: 'Не сохранять',
     noName: 'Без названия',
+    focusOn: 'Выделить на сегодня: проект будет наверху до полуночи',
+    focusOff: 'Снять выделение',
     save: 'Сохранить',
 
     saved: 'Сохранено',
